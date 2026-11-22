@@ -4,6 +4,14 @@ Last updated: 2026-09-04
 Owner: Joey Siemons  
 Primary builder: ChatGPT (OpenAI)
 
+## 22 November 2026 · Wordweb Studio (Lab)
+
+Joey asked for four-by-four alternatives while unavailable: colour, actual word silhouettes, visible new/repeated-word feedback and a coherent weekly cycle. `wordweb-studio.html` is a self-contained, buildless Lab surface, with `wordweb-core.js`, `wordweb-studio.js` and `wordweb-studio.css`. Four workbenches × four choices; 16 palette/shape previews; one shared demo dataset, not 16 conflicting copies. Local favorite and optional Monday rotation use Europe/Amsterdam. Demo store: `gamenfy_lab_wordweb_v1`, outside RPG sync.
+
+Current Home source sorts by frequency and only displays nine words before its archive; it can hide new input. This pass does NOT deploy a visual replacement to Home before Joey selects one. The release appears in the existing Home update feed. Demo words, counts, undo and today highlighting are isolated from canonical Gratitude, XP and habit logs. Do not merge a selected design later without preserving the existing dated gratitude/XP writers.
+
+See `WORDWEB-STUDIO-REVIEW-2026-11-22.md` for source inspiration, two critical reviews and validation. Real iPhone/PWA and final visual selection remain open. No Higgsfield, Meshy, AI generation credits or subscription used for this work.
+
 ## 12 November 2026 · visual fidelity correction
 
 Joey explicitly clarified that his original character pictures are the ideal designs. The current smooth 3D models miss that vibe. Treat them as technical working models, not visually approved replacements. Original source images now lead the HUD, evolution gallery, crew selection and 2D map; 3D inspection still shows the actual working models, never a source image pretending to be 3D. Read `CHARACTER-ART-DIRECTION.md` before creating another model. One source-faithful Steps image-to-3D benchmark comes before expanding the set. No Higgsfield. Meshy CLI 0.8.5 checked on 12 November: no authenticated account; no generation submitted or credits spent.
