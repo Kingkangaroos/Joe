@@ -54,5 +54,5 @@ for(const p of C.PALETTES)for(const theme of ['night','paper'])for(const color o
 const ui=fs.readFileSync('wordweb-studio.js','utf8'),html=fs.readFileSync('wordweb-studio.html','utf8');
 assert(!/addXP|checkHabit|gratSave|addGratitudeWordFor|rpg_gratitude_v1|supabase/.test(ui));
 assert.equal((ui.match(/localStorage\.setItem\(/g)||[]).length,1);
-assert(html.includes('wordweb-core.js?v=20261122-1')&&html.includes('role="status"'));
+assert(html.includes('wordweb-core.js?v=20261123-1')&&html.includes('role="status"'));
 console.log('PASS: new/large-word feedback, undo, true masks, priority/overflow, deterministic layout, Amsterdam weeks, safe restore, 8 palette contrasts and Lab-only persistence');

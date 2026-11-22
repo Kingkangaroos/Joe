@@ -34,7 +34,7 @@ assert.match(parkCss,/\.p31-modal-art img\{object-fit:contain/,'all detail chara
 
 assert.match(home,/const missionCompleted=completeGratitudeMission\(todayStr\(\)\)/,'Home gratitude entry auto-completes the mission');
 assert.match(character,/toggleDailyQuest\(gratitudeQuest,sd\)/,'dated Character gratitude entry auto-completes the matching mission');
-assert.match(home,/className='grat-cloud-row'/,'gratitude words themselves are arranged into cloud rows');
+assert.match(home,/wordweb-view\.js\?v=20261123-1/,'Home loads the full, shape-aware gratitude wordweb renderer');
 
 assert.match(character,/goal-quests\.js\?v=1\.0/,'Skills Goals loads Command Quests');
 assert.match(character,/id="goalQuestCards"/,'Skills Goals mounts Command Quests');

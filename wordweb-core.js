@@ -32,14 +32,13 @@
   function key(value) { return clean(value).toLocaleLowerCase('nl-NL'); }
   function dateKey(date) { return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit'}).format(date || new Date()); }
   function weekIndex(date) { const s=dateKey(date); const [y,m,d]=s.split('-').map(Number);return Math.floor((Date.UTC(y,m-1,d)-Date.UTC(2026,10,16))/604800000); }
-  function cycle(date,offset) { const n=((weekIndex(date)+(offset||0))%4+4)%4; return {palette:PALETTES[n].id,shape:SHAPES[n].id,index:n}; }
-  function defaults() { return {palette:'observatory',shape:'oval',type:'book',feedback:'ink',rotation:false,theme:'auto'}; }
-  function initial() { return {version:1,todayDate:dateKey(),words:SEED.map(([label,count],i)=>({key:key(label),label,count,today:i===1||i===5||i===6?1:0})),last:null,history:[],settings:defaults(),favorite:null}; }
+  function cycle(date,offset) { const n=((weekIndex(date)+(offset||0))%4+4)%4; return {palette:PALETTES[n].id,shape:SHAPES[n].id,type:TYPES[n].id,index:n}; }
+  function defaults() { return {palette:'observatory',shape:'oval',type:'book',feedback:'ink',rotation:true,theme:'auto'}; }
+  function initial() { return {version:2,todayDate:dateKey(),words:SEED.map(([label,count],i)=>({key:key(label),label,count,today:0})),last:null,history:[],settings:defaults(),favorite:null}; }
   function add(state,value) {
     const label=clean(value);if(!label)return {ok:false,error:'Vul eerst een woord of korte zin in.'};
     if(Array.from(label).length>60)return {ok:false,error:'Gebruik maximaal 60 tekens; een korte zin mag ook.'};
     const k=key(label);let word=state.words.find(w=>w.key===k);
-    if(!word&&state.words.length>=160)return {ok:false,error:'Deze proef heeft ruimte voor 160 woorden. Maak een toevoeging ongedaan of herstel de demo.'};
     const before=word?word.count:0;
     state.history.push({key:k,label:word?word.label:label,before,today:word?word.today:0,last:state.last});
     if(!word){word={key:k,label,count:0,today:0};state.words.push(word);}
@@ -58,11 +57,12 @@
     out.rotation=raw.rotation===true;if(['auto','night','paper'].includes(raw.theme))out.theme=raw.theme;return out;
   }
   function restore(raw) {
-    const state=initial();if(!raw||raw.version!==1||!Array.isArray(raw.words))return state;
+    const state=initial();if(!raw||![1,2].includes(raw.version)||!Array.isArray(raw.words))return state;
     const seen=new Set();const words=[];
-    for(const w of raw.words){if(!w||!clean(w.label)||Array.from(clean(w.label)).length>60||!Number.isFinite(w.count)||w.count<1)continue;const k=key(w.label);if(seen.has(k))continue;seen.add(k);words.push({key:k,label:clean(w.label),count:Math.min(1000000,Math.floor(w.count)),today:Math.max(0,Math.min(w.count,Math.floor(Number(w.today)||0)))});if(words.length>=160)break;}
+    for(const w of raw.words){if(!w||!clean(w.label)||Array.from(clean(w.label)).length>60||!Number.isFinite(w.count)||w.count<1)continue;const k=key(w.label);if(seen.has(k))continue;seen.add(k);words.push({key:k,label:clean(w.label),count:Math.min(1000000,Math.floor(w.count)),today:Math.max(0,Math.min(w.count,Math.floor(Number(w.today)||0)))});}
+    if(raw.version===1)for(const w of words)if(['vrijheid','muziek','rust'].includes(w.key))w.today=Math.max(0,w.today-1);
     if(raw.todayDate!==dateKey())for(const w of words)w.today=0;
-    state.words=words;state.todayDate=dateKey();state.settings=safeSettings(raw.settings);state.last=words.some(w=>w.key===raw.last)?raw.last:null;state.favorite=raw.favorite?safeSettings(raw.favorite):null;
+    state.words=words;state.todayDate=dateKey();state.settings=safeSettings(raw.settings);if(raw.version===1)state.settings.rotation=true;state.last=words.some(w=>w.key===raw.last&&w.today>0)?raw.last:null;state.favorite=raw.favorite?safeSettings(raw.favorite):null;
     // Saved demos keep their totals; history is session-only so stale undo cannot corrupt them.
     return state;
   }
@@ -126,6 +126,66 @@
     }
     return best;
   }
-  const api={STORE,PALETTES,SHAPES,TYPES,FEEDBACK,SEED,clean,key,dateKey,weekIndex,cycle,defaults,initial,add,undo,safeSettings,restore,hash,inside,fits,overlaps,layout};
+  // One continuous, readable web. More words add shaped rows/sections instead
+  // of a smaller font, a hidden archive, a page limit or a second overflow list.
+  function wrapText(label,maxWidth,font,measure) {
+    const width=t=>measure?measure(t,font):Array.from(t).length*parseFloat(font.match(/([\d.]+)px/)[1])*.55;
+    if(width(label)<=maxWidth)return [label];
+    const lines=[];let line='';
+    for(const char of Array.from(label)){
+      if(line&&width(line+char)>maxWidth){
+        const space=line.lastIndexOf(' ');
+        if(space>0){lines.push(line.slice(0,space));line=line.slice(space+1)+char;}
+        else{lines.push(line);line=char;}
+      }else line+=char;
+    }
+    if(line)lines.push(line);return lines;
+  }
+  function layoutAll(words,options,measure) {
+    const {width=700,shape='oval',type='book',last=null}=options||{},compact=width<450;
+    const sorted=words.slice();
+    const placed=[],family=TYPES.find(t=>t.id===type)?.family||TYPES[0].family,pad=6,gap=9;
+    const profiles={oval:[.56,.79,.95,1,.95,.79,.56],square:[1,1,1,1,1,1,1],circle:[.48,.76,.94,1,.94,.76,.48],heart:[.90,1,1,.90,.74,.54,.32]};
+    const profile=profiles[shape]||profiles.oval,inner=Math.max(80,width-20);let cursor=0,offset=8,sections=0;
+    while(cursor<sorted.length){
+      const rows=Array.from({length:7},()=>[]);
+      for(const ri of [3,2,4,1,5,0,6]){
+        const slots=shape==='heart'&&ri===0?[{w:inner*.40,cx:width*.26},{w:inner*.40,cx:width*.74}]:[{w:inner*profile[ri],cx:width/2}];
+        for(const slot of slots){
+          let used=0;const row=[];
+          while(cursor<sorted.length){
+            const word=sorted[cursor],min=compact?16:17,max=compact?(sorted.length>70?25:35):(sorted.length>100?35:49);
+            let size=Math.min(max,min+Math.log2(Math.max(1,word.count))*(type==='clean'?2.1:3.2));
+            const italic=type==='editorial'&&(word.count>=8||word.key===last),weight=type==='arcade'?700:word.count>12?600:400;
+            const font=(italic?'italic ':'')+weight+' '+size+'px '+family;
+            const rawWidth=measure?measure(word.label,font):Array.from(word.label).length*size*.55;
+            const w=Math.min(slot.w,rawWidth+pad*2);
+            if(row.length&&used+gap+w>slot.w)break;
+            const lines=wrapText(word.label,Math.max(1,slot.w-pad*2),font,measure);
+            const lineHeight=size*1.22,h=Math.max(38,lines.length*lineHeight+pad*2);
+            row.push({word,size,font,italic,weight,family,lines,lineHeight,box:{x:0,y:0,w,h},slot:ri});used+=(row.length>1?gap:0)+w;cursor++;
+          }
+          let x=slot.cx-used/2;for(const p of row){p.box.x=x;p.x=x+p.box.w/2;x+=p.box.w+gap;rows[ri].push(p);}
+        }
+      }
+      for(const row of rows){if(!row.length)continue;const rowHeight=Math.max(...row.map(p=>p.box.h));for(const p of row){p.box.y=offset+(rowHeight-p.box.h)/2;p.y=p.box.y+p.box.h/2;placed.push(p);}offset+=rowHeight+4;}
+      offset+=14;sections++;
+    }
+    return {placed,hidden:[],width,height:Math.max(100,offset+2),sections};
+  }
+  function fromCanonical(items,datedWords,legacyWords,today) {
+    const named=new Map(),result=[];
+    for(const value of [...(Array.isArray(datedWords)?datedWords:[]),...(Array.isArray(legacyWords)?legacyWords:[])]){const label=clean(value);if(label)named.set(key(label),label);}
+    const seen=new Set();
+    for(const [raw,d] of Object.entries(items&&typeof items==='object'?items:{})){
+      if(!d||typeof d!=='object')continue;const label=clean(d.label||raw),k=key(label);if(!label||seen.has(k)||!Number.isFinite(Number(d.count))||Number(d.count)<1)continue;
+      seen.add(k);result.push({key:k,label,count:Number(d.count),today:named.has(k)?1:0,firstDate:d.firstDate,lastDate:d.lastDate});
+    }
+    // The dated ledger can arrive before its aggregate during a sync. Keep that
+    // actually submitted word visible without rewriting either source.
+    for(const [k,label]of named)if(!seen.has(k))result.push({key:k,label,count:1,today:1});
+    return result;
+  }
+  const api={STORE,PALETTES,SHAPES,TYPES,FEEDBACK,SEED,clean,key,dateKey,weekIndex,cycle,defaults,initial,add,undo,safeSettings,restore,hash,inside,fits,overlaps,layout,layoutAll,wrapText,fromCanonical};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.WordwebCore=api;
 })(typeof window==='undefined'?this:window);

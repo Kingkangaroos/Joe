@@ -45,7 +45,8 @@ assert.ok(!src.includes("<div class=\"ci-row-title\">'+nx.nx.step.title+'</div>'
   'raw choice-gate step titles must not be injected');
 assert.ok(src.includes("'<div class=\"todo-text\">'+escapeHtml(t.text)+'</div>'"),
   'existing To-Do escaping must remain intact');
-assert.ok(src.includes("btn.textContent=d.label||key;"),
+const wordwebView=fs.readFileSync(path.join(__dirname,'..','wordweb-view.js'),'utf8');
+assert.ok(wordwebView.includes('text.textContent=p.word.label;'),
   'Gratitude cloud labels must render through textContent, never raw innerHTML');
 assert.ok(src.includes("word.textContent=d.label||key;"),
   'Gratitude detail labels must render through textContent, never raw innerHTML');

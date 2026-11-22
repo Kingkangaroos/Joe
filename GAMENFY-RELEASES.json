@@ -1,6 +1,26 @@
 {
   "releases": [
     {
+      "id": "2026-11-23-full-live-wordweb",
+      "date": "2026-11-23",
+      "surfaces": [
+        "home",
+        "lab"
+      ],
+      "title": "Je volledige woordweb staat nu op Home",
+      "why": "Joey heeft de stijlen goedgekeurd en wil alle woorden zichtbaar houden, met kleur uitsluitend voor woorden die hij die dag zelf noemt.",
+      "changes": [
+        "Alle woorden staan rechtstreeks op het web; de pagina groeit mee, ook bij 300 woorden. Geen verborgen archief, paginering of limiet van 160 woorden.",
+        "Alleen de opgeslagen invoer voor de huidige dag krijgt kleur. Eerdere woorden van vandaag blijven gekleurd na een volgende toevoeging, vernieuwen en synchronisatie.",
+        "Tik op een bestaand woord om het vandaag opnieuw te noemen via de bestaande Gratitude-opslag. De teller en dagregistratie gebruiken dezelfde vertrouwde invoer.",
+        "Vorm, kleuren en letterbeeld wisselen wekelijks. Zoeken springt naar een woord zonder andere woorden te verbergen.",
+        "Ook de Lab-studio is gecorrigeerd: neutrale start, alle woorden in het grote web en een knop om met 300 woorden te testen."
+      ],
+      "url": "index.html#gratitudeHomeCard",
+      "try": "Open Home → Dankbaar voor. Tik twee verschillende woorden aan: beide blijven gekleurd. In het Lab staat ook Test met 300 woorden.",
+      "remaining": "Een groot web vraagt scrollruimte op je telefoon. De uitvoering is met 300 woorden en mobiele breedte getest; echte iPhone/PWA-weergave blijft door Joey te bevestigen."
+    },
+    {
       "id": "2026-11-22-wordweb-studio",
       "date": "2026-11-22",
       "surfaces": [

@@ -4,6 +4,14 @@ Last updated: 2026-09-04
 Owner: Joey Siemons  
 Primary builder: ChatGPT (OpenAI)
 
+## 23 November 2026 · approved live Wordweb rollout
+
+Joey approved the alternatives and explicitly authorized direct Home rollout, with all words visible (plan for 300), only actually named words coloured on that day, persistent day highlighting, and rotation of shapes/fonts/palettes. This supersedes the 22 November Lab-only rollout boundary for this feature.
+
+`wordweb-core.js` now adds `layoutAll`: a measured, growing wordweb with readable multiline labels and no hidden archive/word cap. `wordweb-view.js` draws it for both the Lab and Home. `gratitude-wordweb.js` adapts the canonical aggregate plus **the exact current dated word ledger** (and legacy same-day array); aggregate lastDate alone never creates colour. It never writes storage. Word taps call the existing Home `gratAdd()` writer; dated persistence, first-daily word XP and mission completion retain their existing ownership. No database, token, auth or sync implementation changes.
+
+Home's former nine-word renderer is replaced; count/date details remain available in the last-added receipt. Search scrolls to an existing word without filtering others. All words are instantiated and the normal page grows; 300 words are not squeezed into a fixed phone viewport. Rotation now includes typography. Lab fake seed-today marks and stale-last-colour are removed, legacy demos migrate without 160-word truncation. See `WORDWEB-LIVE-REVIEW-2026-11-23.md` for evidence and limits.
+
 ## 22 November 2026 · Wordweb Studio (Lab)
 
 Joey asked for four-by-four alternatives while unavailable: colour, actual word silhouettes, visible new/repeated-word feedback and a coherent weekly cycle. `wordweb-studio.html` is a self-contained, buildless Lab surface, with `wordweb-core.js`, `wordweb-studio.js` and `wordweb-studio.css`. Four workbenches × four choices; 16 palette/shape previews; one shared demo dataset, not 16 conflicting copies. Local favorite and optional Monday rotation use Europe/Amsterdam. Demo store: `gamenfy_lab_wordweb_v1`, outside RPG sync.

@@ -16,7 +16,7 @@ assert.doesNotMatch(home,/id="coreSkills"/,'Core Tracker surface is removed from
 assert.match(home,/id="workoutChallengeCard"/,'Daily Challenge remains on Home');
 assert.doesNotMatch(home,/lvl\s*=\s*Math\.max\(cal,\s*core\)/,'Daily Challenge no longer uses the stronger unrelated skill');
 assert.match(home,/levels\[base\.skill\]/,'Daily Challenge scales from the selected challenge skill');
-assert.match(home,/Math\.log\(count\)\/Math\.log\(max\)/,'Gratitude word size grows with repeated use');
+const wordwebCore=fs.readFileSync(path.join(root,'wordweb-core.js'),'utf8');assert.match(wordwebCore,/Math\.log2\(Math\.max\(1,word\.count\)\)/,'Gratitude word size grows with repeated use');
 assert.match(home,/openGratitudeWord/,'Gratitude words expose a count/date detail');
 assert.match(park,/publicOnlyMode=params\.get\('privacy'\)==='public'/,'Park can still use a public-only surface when needed');
 assert.doesNotMatch(park,/HOLD_MS/,'Park no longer depends on long press');
