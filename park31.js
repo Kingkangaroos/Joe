@@ -208,7 +208,10 @@
     }catch(e){}
   }
   function openMission(key){
-    if(key==='workout'&&homeSurface&&typeof hostWindow().openMissionDetail==='function'){hostWindow().openMissionDetail('workout');return;}
+    if(homeSurface && (key === 'budgeting' || key === 'workout') && typeof hostWindow().openMissionDetail === 'function'){
+      hostWindow().openMissionDetail(key);
+      return;
+    }
     if(key==='household'&&homeSurface&&typeof hostWindow().openHouseholdChecklist==='function'){
       hostWindow().openHouseholdChecklist();
       return;

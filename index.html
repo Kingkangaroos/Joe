@@ -1820,6 +1820,7 @@ function missionStats(key, isPrivate, privateId) {
 }
 
 window.openMissionDetail = function(key, isPrivate, privateId, pinVerified) {
+  if (key === 'budgeting' && !isPrivate) return window.location.assign('finance.html?tab=subs');
   if (key === 'household' && !isPrivate && window.openHouseholdChecklist) return window.openHouseholdChecklist();
   const defaults = window.RPG_DEFAULT_SKILLS || {};
   const def = defaults[key] || {};
