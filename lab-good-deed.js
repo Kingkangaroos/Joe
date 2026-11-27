@@ -26,7 +26,7 @@ async function openGarden(){
   const camera=new T.PerspectiveCamera(34,1,.07,75);
   const controls=new T.OrbitControls(camera,canvas);
   Object.assign(controls,{enablePan:false,enableDamping:true,dampingFactor:.14,minPolarAngle:.50,
-    maxPolarAngle:Math.PI*.47,minDistance:3.65,maxDistance:7.35,rotateSpeed:.72,zoomSpeed:.72});
+    maxPolarAngle:1.37,minDistance:3.65,maxDistance:7.35,rotateSpeed:.72,zoomSpeed:.72});
   function resize(){
     const w=stage.clientWidth,h=stage.clientHeight;
     if(!w||!h)return;
@@ -42,7 +42,7 @@ async function openGarden(){
   sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(1024,1024);
   sun.shadow.normalBias=.015;sun.shadow.bias=-.00025;scene.add(sun);
   const rim=new T.DirectionalLight('#ffd4b6',1.05);rim.position.set(3,3.6,-4.2);scene.add(rim);
-  plantGarden(scene);
+  const clearSightline=plantGarden(scene);
 
   const actor=new T.Group();actor.position.x=-.66;actor.rotation.y=Math.PI/2;scene.add(actor);
   const asset=await new T.GLTFLoader().loadAsync(new URL('./assets/good-deed/good-deed.glb',import.meta.url).href);
@@ -171,6 +171,7 @@ async function openGarden(){
     delta.copy(target).sub(controls.target).multiplyScalar(1-Math.exp(-dt*6.6));
     delta.y=(target.y-controls.target.y)*(1-Math.exp(-dt*15));
     controls.target.add(delta);camera.position.add(delta);controls.update();
+    clearSightline(camera.position,at);
     renderer.render(scene,camera);requestAnimationFrame(render);
   }
   document.addEventListener('visibilitychange',()=>{last=0;});

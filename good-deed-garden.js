@@ -30,6 +30,15 @@ export function plantGarden(scene) {
     hedge:new T.DodecahedronGeometry(.5,1), spire:new T.ConeGeometry(.5,1,8), tile
   };
   const batches = new Map(), dummy = new T.Object3D(), up = new T.Vector3(0,1,0);
+  const sightBlockers=[];
+  let owner=null;
+  function scenery(x,z,radius,build) {
+    const prop={x,z,radius,instances:[],hidden:false};
+    sightBlockers.push(prop);
+    owner=prop;
+    build();
+    owner=null;
+  }
   function put(shape,p,d,tint,rotation=[0,0,0],mat=matte) {
     const key=shape+mat.uuid;
     if(!batches.has(key)) batches.set(key,{geom:forms[shape],mat,items:[]});
@@ -38,7 +47,7 @@ export function plantGarden(scene) {
     else dummy.rotation.set(...rotation);
     dummy.scale.set(...d);
     dummy.updateMatrix();
-    batches.get(key).items.push([dummy.matrix.clone(),tint]);
+    batches.get(key).items.push([dummy.matrix.clone(),tint,owner]);
   }
   function stalk(a,b,diameter,color,mat=matte) {
     const start=new T.Vector3(...a),end=new T.Vector3(...b),direction=end.clone().sub(start);
@@ -78,9 +87,13 @@ export function plantGarden(scene) {
     for(let i=-7;i<=7;i++){
       const s=.71+rand()*.49,x=i*1.12,z=side*(3.74+rand()*.37);
       put('hedge',[x,s*.37,z],[s*1.51,s*.87,s*1.16],pick(greens),[0,rand()*TAU,0]);
-      tree(i*1.77+(rand()-.5)*.68,side*(6.2+rand()*3.2),2.5+rand()*2.05,pick(wooded),i%3===0);
+      const tx=i*1.77+(rand()-.5)*.68,tz=side*(6.2+rand()*3.2),h=2.5+rand()*2.05;
+      scenery(tx,tz,h*.43,()=>tree(tx,tz,h,pick(wooded),i%3===0));
     }
-    for(let i=-3;i<=3;i++) tree(side*7,i*1.46,2.2+rand()*2,pick(wooded),i%2===0);
+    for(let i=-3;i<=3;i++) {
+      const x=side*7,z=i*1.46,h=2.2+rand()*2;
+      scenery(x,z,h*.43,()=>tree(x,z,h,pick(wooded),i%2===0));
+    }
   }
 
   function lantern(x,y,z) {
@@ -102,7 +115,7 @@ export function plantGarden(scene) {
     for(const x of [-4.8,-1.16,1.16,4.8]){
       put('box',[x,.28,z],[.34,.62,.34],'#ada489');
       put('tile',[x,.58,z],[.40,1,.40],'#d0bc9e');
-      lantern(x,.65,z);
+      scenery(x,z,.22,()=>lantern(x,.65,z));
     }
   }
 
@@ -126,7 +139,9 @@ export function plantGarden(scene) {
       if(i%7===0) put('orb',point(u,y+.03,.11),[.11,.093,.102],pick(flowers));
     }
   }
-  arbour(-4.3,0,Math.PI/2); arbour(4.5,0,Math.PI/2); arbour(-.15,-3.23,0);
+  for(const [x,z,angle] of [[-4.3,0,Math.PI/2],[4.5,0,Math.PI/2],[-.15,-3.23,0]]) {
+    scenery(x,z,1.23,()=>arbour(x,z,angle));
+  }
 
   function daisy(x,z,s,tint) {
     const h=s*(.29+rand()*.21),lean=(rand()-.5)*.10;
@@ -178,11 +193,36 @@ export function plantGarden(scene) {
   const color=new T.Color();
   for(const {geom,mat,items} of batches.values()){
     const mesh=new T.InstancedMesh(geom,mat,items.length);
-    items.forEach(([matrix,tint],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color.set(tint));});
+    items.forEach(([matrix,tint,prop],i)=>{
+      mesh.setMatrixAt(i,matrix);
+      mesh.setColorAt(i,color.set(tint));
+      if(prop)prop.instances.push({mesh,i,matrix});
+    });
+    mesh.computeBoundingSphere();
     mesh.castShadow=geom!==forms.box && mat!==glow;
     mesh.receiveShadow=true;
     scene.add(mesh);
   }
+  // Hide only tall props in the sightline. Keep the original instance matrices
+  // and fixed batch bounds so orbiting back restores every leaf and arch.
+  const hidden=new T.Matrix4().makeTranslation(0,-100,0);
+  return function clearSightline(camera,subject) {
+    const dx=camera.x-subject.x,dz=camera.z-subject.z;
+    const distance2=Math.max(.001,dx*dx+dz*dz);
+    for(const prop of sightBlockers){
+      const px=prop.x-subject.x,pz=prop.z-subject.z;
+      const along=(px*dx+pz*dz)/distance2;
+      const nearest=Math.min(1,Math.max(0,along));
+      const radius=prop.radius+.75*(1-nearest);
+      const blocked=along>0 && (px-nearest*dx)**2+(pz-nearest*dz)**2<radius**2;
+      if(blocked===prop.hidden)continue;
+      prop.hidden=blocked;
+      for(const {mesh,i,matrix} of prop.instances){
+        mesh.setMatrixAt(i,blocked?hidden:matrix);
+        mesh.instanceMatrix.needsUpdate=true;
+      }
+    }
+  };
 }
 
 export function makeAura() {
