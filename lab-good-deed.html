@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="nl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172d26"><title>De Hartentuin · Good Deed · Gamenfy Lab</title>
+<link rel="stylesheet" href="lab-good-deed.css"><script type="module" src="lab-good-deed.js"></script>
+</head><body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="back-icon" viewBox="0 0 24 24"><path d="m13 5-7 7 7 7M6 12h14"/></symbol>
+  <symbol id="walk-icon" viewBox="0 0 24 24"><path d="M8.1 12.8c2.1.5 2.7 2.3 2.1 4.2l-1 2.6c-.5 1.3-3.9 1-4.2-.6-.5-2.9.2-6.9 3.1-6.2ZM16.8 10.5c-2 .5-3-.8-3.7-3l-.5-2.2c-.4-1.5 2.1-3.4 3.5-2.7 2.8 1.4 3.5 7.1.7 7.9ZM6 10l3 .6m6.5 2.8 3-.8"/></symbol>
+  <symbol id="turn-icon" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/></symbol>
+  <symbol id="cheer-icon" viewBox="0 0 24 24"><path d="m3 8 6 6m12-6-6 6m-6-1 .6 4.2L7 21m8-8-.6 4.2L17 21m-14-18 1.4 1.5M21 3l-1.4 1.5M12 1v2"/><circle cx="12" cy="8.7" r="2.45"/></symbol>
+  <symbol id="frame-icon" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="pause-icon" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14" stroke-width="2.8"/></symbol>
+  <symbol id="play-icon" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7Z"/></symbol>
+  <symbol id="heart-icon" viewBox="0 0 24 24"><path d="M12 20 3.9 12C-1 5.8 7.3.6 12 7.2 16.7.6 25 5.8 20.1 12Z"/></symbol>
+  <symbol id="crown-icon" viewBox="0 0 24 24"><path d="m2 7 5 4 5-7 5 7 5-4-3 11H5Zm3 14h14"/></symbol>
+</svg>
+<main>
+  <header><a class="back" href="lab.html"><svg><use href="#back-icon"/></svg> Gamenfy Lab</a>
+    <div class="title"><p>Good Deed</p><h1>De Hartentuin</h1></div>
+  </header>
+  <section class="theatre" aria-label="Good Deed in de 3D-tuin">
+    <div class="stage" id="stage">
+      <div class="badge"><i></i><output id="status" role="status">Tuin openen…</output></div>
+      <div class="tools">
+        <button id="pause" type="button" disabled aria-label="Pauzeer de animatie" title="Pauzeer de animatie" aria-pressed="false"><svg><use href="#pause-icon"/></svg></button>
+        <button id="frame" type="button" disabled aria-label="Bekijk de voorkant" title="Bekijk de voorkant"><svg><use href="#frame-icon"/></svg></button>
+      </div>
+      <div class="loading" id="loading"><img src="img/lab/park31/good-deed/l03.webp" width="96" height="96" alt="">
+        <span id="load-text">Good Deed komt de tuin in…</span>
+        <div id="recovery" hidden><button id="retry" type="button">Opnieuw laden</button> <a href="assets/good-deed/drie-acties.mp4">Bekijk de video</a></div>
+      </div>
+    </div>
+    <div class="actions" role="group" aria-label="Beweging kiezen">
+      <button type="button" data-action="Walk" disabled><svg><use href="#walk-icon"/></svg>Lopen</button>
+      <button type="button" data-action="Turn" disabled><svg><use href="#turn-icon"/></svg>Omdraaien</button>
+      <button type="button" data-action="Cheer" disabled><svg><use href="#cheer-icon"/></svg>Spring!</button>
+    </div>
+  </section>
+  <div class="below">
+    <div class="options" role="group" aria-label="Evolutie-onderdelen"><span>Evolutie</span>
+      <button id="hearts" type="button" disabled aria-pressed="false"><svg><use href="#heart-icon"/></svg>Hartjes</button>
+      <button id="crown" type="button" disabled aria-pressed="false"><svg><use href="#crown-icon"/></svg>Kroon</button>
+    </div><p class="hint">Sleep om rond te kijken · knijp om in te zoomen</p>
+  </div>
+  <details><summary>Originele vormen &amp; 3D-bestanden</summary>
+    <div class="refs">
+      <figure><img src="img/lab/park31/good-deed/l03.webp" alt="Good Deed met rode laarzen en cape" loading="lazy"><figcaption><b>Level 3</b>Basismodel</figcaption></figure>
+      <figure><img src="img/lab/park31/good-deed/l05.webp" alt="Good Deed met gouden hartjes" loading="lazy"><figcaption><b>Level 5</b>Gouden hartjes</figcaption></figure>
+      <figure><img src="img/lab/park31/good-deed/l08.webp" alt="Good Deed met kroon" loading="lazy"><figcaption><b>Level 8</b>Kroon</figcaption></figure>
+    </div>
+    <div class="downloads"><a href="assets/good-deed/good-deed.blend" download>Blenderbestand ↓</a><a href="assets/good-deed/good-deed.glb" download>3D-model met animaties (.glb) ↓</a><a href="assets/good-deed/drie-acties.mp4">Bekijk de bewegingen op video</a></div>
+  </details>
+  <noscript>Schakel JavaScript in voor de interactieve tuin. <a href="assets/good-deed/drie-acties.mp4">Bekijk de video</a>.</noscript>
+</main></body></html>
