@@ -1,5 +1,5 @@
 import * as T from './assets/good-deed/three-r170.js';
-import { plantGarden, makeAura } from './good-deed-garden.js';
+import { plantGarden, makeAura } from './good-deed-garden.js?v=2';
 
 const $ = id => document.getElementById(id);
 const stage=$('stage'),loading=$('loading'),status=$('status'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -45,17 +45,18 @@ async function openGarden(){
   const clearSightline=plantGarden(scene);
 
   const actor=new T.Group();actor.position.x=-.66;actor.rotation.y=Math.PI/2;scene.add(actor);
-  const asset=await new T.GLTFLoader().loadAsync(new URL('./assets/good-deed/good-deed.glb',import.meta.url).href);
+  const asset=await new T.GLTFLoader().loadAsync(new URL('./assets/good-deed/good-deed.glb?v=2',import.meta.url).href);
   const model=asset.scene;actor.add(model);
   model.traverse(obj=>{if(obj.isMesh){obj.castShadow=true;obj.frustumCulled=false;}});
   const node=name=>model.getObjectByName(name);
   const root=node('Root'),crown=node('Crown'),feet=['FootL','FootR'].map(node);
-  const eyes=['EyeL','EyeR'].map(node),chest=node('Chest'),stride=node('GoodDeedRig')?.userData.walkDistance;
+  const eyes=['EyeL','EyeR'].map(node),chest=node('Chest');
+  const {walkDistance:stride,restHeight}=node('GoodDeedRig')?.userData || {};
   const mixer=new T.AnimationMixer(model);
   const actions=new Map(asset.animations.map(clip=>[clip.name,mixer.clipAction(clip)]));
-  if(!root||!crown||!chest||!feet.every(Boolean)||!eyes.every(Boolean)||!(stride>0)||
+  if(!root||!crown||!chest||!feet.every(Boolean)||!eyes.every(Boolean)||!(stride>0)||!(restHeight>0)||
        !Object.keys(names).every(k=>actions.has(k))) throw Error('Good Deed rig is incomplete');
-  const aura=makeAura();scene.add(aura.root);crown.visible=aura.root.visible=false;
+  const aura=makeAura(restHeight);scene.add(aura.root);crown.visible=aura.root.visible=false;
   for(const [id,obj] of [['hearts',aura.root],['crown',crown]]){
     $(id).addEventListener('click',()=>{obj.visible=!obj.visible;$(id).setAttribute('aria-pressed',String(obj.visible));});
   }
@@ -69,6 +70,7 @@ async function openGarden(){
     const disc=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
     disc.rotation.x=-Math.PI/2;disc.renderOrder=1;scene.add(disc);return disc;
   }
+  const ankleHeights=feet.map(foot=>foot.getWorldPosition(new T.Vector3()).y);
   const footShadows=feet.map(softShadow),bodyShadow=softShadow();
   const at=new T.Vector3(),bootAt=new T.Vector3(),forward=new T.Vector3(),q=new T.Quaternion();
   const target=new T.Vector3(),delta=new T.Vector3(),offset=new T.Vector3(),orbital=new T.Spherical();
@@ -78,7 +80,7 @@ async function openGarden(){
     root.getWorldQuaternion(q);forward.set(0,0,1).applyQuaternion(q);
     return Math.atan2(forward.x,forward.z);
   }
-  function targetHeight(y){return (crown.visible||aura.root.visible?1.50:1.34)+.83*y;}
+  function targetHeight(y){return restHeight*.5+((crown.visible || aura.root.visible) ? .16 : 0)+.83*y;}
   function setView(angle,polar,distance){
     camera.position.copy(controls.target).add(offset.setFromSpherical(orbital.set(distance,polar,angle)));
     camera.lookAt(controls.target);controls.update();
@@ -163,9 +165,9 @@ async function openGarden(){
     bodyShadow.position.set(at.x,.002,at.z);bodyShadow.scale.set(1.15+.3*at.y,.80+.3*at.y,1);
     bodyShadow.material.opacity=.32/(1+at.y*3);
     feet.forEach((foot,i)=>{
-      foot.getWorldPosition(bootAt);const h=Math.max(0,bootAt.y-.148),disc=footShadows[i];
+      foot.getWorldPosition(bootAt);const h=Math.max(0,bootAt.y-ankleHeights[i]),disc=footShadows[i];
       disc.position.set(bootAt.x+.07*forward.x,.004,bootAt.z+.07*forward.z);disc.rotation.z=yaw;
-      disc.scale.set(.39+h*.24,.58+h*.15,1);disc.material.opacity=.63*Math.exp(-8*h);
+      disc.scale.set(.43+h*.24,.60+h*.15,1);disc.material.opacity=.63*Math.exp(-8*h);
     });
     target.set(at.x,targetHeight(at.y),at.z);
     delta.copy(target).sub(controls.target).multiplyScalar(1-Math.exp(-dt*6.6));

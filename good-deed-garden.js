@@ -225,7 +225,7 @@ export function plantGarden(scene) {
   };
 }
 
-export function makeAura() {
+export function makeAura(restHeight) {
   const root=new T.Group(), outline=new T.Shape();
   outline.moveTo(0,.075);outline.bezierCurveTo(-.12,.23,-.29,.12,-.232,-.02);
   outline.bezierCurveTo(-.18,-.13,-.07,-.20,0,-.254);
@@ -235,15 +235,15 @@ export function makeAura() {
     bevelSegments:3,bevelEnabled:true,curveSegments:10});heart.center();
   const star=new T.OctahedronGeometry(.055);
   const gold=new T.MeshStandardMaterial({color:'#ffca61',metalness:.52,roughness:.26,emissive:'#975719',emissiveIntensity:.18});
-  const pieces=[[-.94,2.23,-.12,.47],[.96,2.37,-.21,.40],[-.82,2.62,-.25,.25],[.84,1.83,-.29,.22],
-    [-.70,2.85,-.24,.68],[.71,2.69,-.30,.73],[1.03,2.03,-.18,.57],[-1.02,1.93,-.2,.53]]
+  const pieces=[[-.94,-.44,-.12,.47],[.96,-.30,-.21,.40],[-.82,-.05,-.25,.25],[.84,-.84,-.29,.22],
+    [-.70,.18,-.24,.68],[.71,.02,-.30,.73],[1.03,-.64,-.18,.57],[-1.02,-.74,-.2,.53]]
     .map(([x,y,z,s],i)=>{
       const obj=new T.Mesh(i<4?heart:star,gold);
       obj.scale.set(s,i<4?s:s*1.8,s);root.add(obj);return {obj,x,y,z};
     });
   return {root, update(time,lift){
     pieces.forEach(({obj,x,y,z},i)=>{
-      obj.position.set(x*(1+.05*lift),y+.035*Math.sin(time*1.7+i)+.07*lift,z);
+      obj.position.set(x*(1+.05*lift),restHeight+y+.035*Math.sin(time*1.7+i)+.07*lift,z);
       obj.rotation.set(.05,.28*Math.sin(time*1.12+i),.17*Math.sin(i+time*.97));
     });
   }};

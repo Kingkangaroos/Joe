@@ -13,6 +13,18 @@ for (const name of ['Heart','BootL','BootR','EyesAndBrows','Smile','Crown','Scal
   assert.ok(model.getObjectByName(name),'Missing separately editable part '+name);
 }
 model.updateMatrixWorld(true);
+// Measure the crown-free rest silhouette in world units. Relative reach and
+// jump checks should keep working when the character's proportions change.
+let height=0;
+model.getObjectByName('Heart').traverse(mesh=>{
+  if(!mesh.isSkinnedMesh)return;
+  const v=new T.Vector3();
+  for(let i=0;i<mesh.geometry.attributes.position.count;i++){
+    mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld);
+    height=Math.max(height,v.y);
+  }
+});
+assert.ok(Math.abs(height-model.getObjectByName('GoodDeedRig').userData.restHeight)<.002,'Rest height used for framing');
 function sole(bootName){
   let mesh;
   model.getObjectByName(bootName).traverse(o=>{if(o.isSkinnedMesh && o.material.name==='Dark rubber soles')mesh=o;});
@@ -54,7 +66,7 @@ for(const clip of asset.animations){
       soles[planted].forEach((p,k)=>{drift=Math.max(drift,p.distanceTo(anchor[k]));});
     }
   }
-  if(clip.name==='Cheer') assert.ok(air>.60 && mouthWidth>1.25 && reach>.88,'Jump height, smile and raised hands');
+  if(clip.name==='Cheer') assert.ok(air>height*.225 && mouthWidth>1.25 && reach>height*.33,'Jump height, smile and raised hands');
   else {
     assert.ok(lifts.every(h=>h>.085),clip.name+' should lift both boots in turn');
     assert.ok(drift<.0015,clip.name+' planted foot drifted '+drift+' metres');
