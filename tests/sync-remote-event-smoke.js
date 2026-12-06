@@ -27,7 +27,7 @@ async function runCase({seed={},remote}){
   let realtime=null;
   const supa={
     from(table){
-      assert.equal(table,'app_state');
+      assert.equal(table,'user_app_state');
       return {
         select(){return this;},eq(){return this;},
         async maybeSingle(){return {data:{data:remote,updated_at:'2026-09-03T13:30:00.000Z'},error:null};},

@@ -49,16 +49,18 @@ const window={
   gamenfyUserId:'owner-1',
   gamenfySupabase:{
     from(table){return{
+      table,key:null,
       select(){return this;},
-      eq(){return this;},
-      in(){return Promise.resolve({data:[
-        {key:'health_fitbit',data:{[DAY]:{steps:12000,sleepMinutes:0}},updated_at:new Date().toISOString()},
-        {key:'rpg',data:{
+      eq(column,value){if(column==='key')this.key=value;return this;},
+      maybeSingle(){
+        if(this.key==='health_fitbit')return Promise.resolve({data:{key:'health_fitbit',data:{[DAY]:{steps:12000,sleepMinutes:0}},updated_at:new Date().toISOString()},error:null});
+        if(this.key==='rpg')return Promise.resolve({data:{key:'rpg',data:{
           rpg_autohabit_v1:JSON.parse(localStorage.getItem('rpg_autohabit_v1')||'{}'),
           rpg_habitlog_v1:JSON.parse(localStorage.getItem('rpg_habitlog_v1')||'{}'),
           rpg_streak_v1:JSON.parse(localStorage.getItem('rpg_streak_v1')||'{"days":{}}')
-        },updated_at:new Date(Date.now()-1000).toISOString()}
-      ],error:null});}
+        },updated_at:new Date(Date.now()-1000).toISOString()},error:null});
+        return Promise.resolve({data:null,error:null});
+      }
     };}
   },
   getCharacter:()=>({xpLog:xpRows}),

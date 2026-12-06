@@ -40,12 +40,14 @@ function makeHarness({state={},habitlog={},xpLog=[],health={steps:12000,sleepMin
     gamenfyUserId:'owner-1',
     gamenfySupabase:{
       from(table){return{
+        table,key:null,
         select(){return this;},
-        eq(){return this;},
-        in(){return Promise.resolve({data:[
-          {key:'health_fitbit',data:{[DAY]:health},updated_at:'2026-09-03T11:15:15.789Z'},
-          {key:'rpg',data:remoteRpg(),updated_at:'2026-09-03T11:12:10.174Z'}
-        ],error:null});}
+        eq(column,value){if(column==='key')this.key=value;return this;},
+        maybeSingle(){
+          if(this.key==='health_fitbit')return Promise.resolve({data:{key:'health_fitbit',data:{[DAY]:health},updated_at:'2026-09-03T11:15:15.789Z'},error:null});
+          if(this.key==='rpg')return Promise.resolve({data:{key:'rpg',data:remoteRpg(),updated_at:'2026-09-03T11:12:10.174Z'},error:null});
+          return Promise.resolve({data:null,error:null});
+        }
       };}
     },
     getCharacter:()=>({xpLog:xpRows}),

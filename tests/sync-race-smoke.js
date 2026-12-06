@@ -38,7 +38,7 @@ function buildHarness({seed={},remoteData={},remoteUpdatedAt='2020-01-01T00:00:0
 
   const supa={
     from(table){
-      assert.equal(table,'app_state');
+      assert.equal(table,'user_app_state');
       return {
         select(){return this;},
         eq(){return this;},

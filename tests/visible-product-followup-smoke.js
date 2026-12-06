@@ -24,6 +24,6 @@ assert.match(ventures,/General Lab/,'General Lab stays separate from Venture Lab
 assert.doesNotMatch(ventures,/>Personal module</i,'loud Personal Module chip is removed');
 assert.match(character,/window\.gamenfySupabase[\s\S]*\.from\('app_state'\)[\s\S]*\.eq\('user_id', ownerId\)[\s\S]*\.eq\('key', 'health_fitbit'\)[\s\S]*\.maybeSingle\(\)/,'Body reads Fitbit via authenticated explicit-owner Supabase client');
 assert.doesNotMatch(character,/gamenfyAuthedFetch\(HM_SB_URL\+'\/rest\/v1\/app_state\?key=eq\.health_fitbit/,'Body no longer depends on raw REST health read');
-assert.match(auto,/window\.gamenfySupabase[\s\S]*\.eq\('user_id', ownerId\)[\s\S]*\.in\('key', CLOUD_KEYS\)/,'auto habit reconciliation reads both cloud rows via owner-scoped Supabase client');
+assert.match(auto,/window\.gamenfySupabase[\s\S]*\.from\('app_state'\)[\s\S]*\.eq\('key', 'health_fitbit'\)[\s\S]*\.from\('user_app_state'\)[\s\S]*\.eq\('key', 'rpg'\)/,'auto habit reconciliation keeps Fitbit legacy-scoped and reads canonical RPG from the isolated account table');
 assert.doesNotMatch(auto,/STATE_URL|gamenfyAuthedFetch\(STATE_URL\)/,'autohabit no longer uses raw REST state URL');
 console.log('Visible follow-up smoke passed: unified missions, Daily Level, owner-scoped Fitbit reads, restored Ventures structure and deterministic Lab returns.');
