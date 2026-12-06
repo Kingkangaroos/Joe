@@ -4533,7 +4533,7 @@ window.exportBackup = async function(){
     const ownerFingerprint = await window.GamenfyOwnerBinding.fingerprintUserId(window.gamenfyUserId);
 
     const { data: rows, error } = await window.gamenfySupabase
-      .from('app_state')
+      .from('user_app_state')
       .select('key,data,updated_at,restore_generation')
       .in('key', domains)
       .eq('user_id', window.gamenfyUserId);

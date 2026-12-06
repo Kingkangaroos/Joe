@@ -49,7 +49,7 @@
       if (window.gamenfyUserId !== OWNER || !window.gamenfySupabase) return false;
 
       const { data:row, error } = await window.gamenfySupabase
-        .from('app_state')
+        .from('user_app_state')
         .select('data,updated_at,restore_generation,state_version')
         .eq('key','rpg')
         .eq('user_id',OWNER)

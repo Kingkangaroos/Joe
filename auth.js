@@ -5,6 +5,7 @@
   const SUPABASE_URL = 'https://ttxjsoahmtennnufgeqx.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_5lYXJme36ggS2dWTJbMSCA_Ir9Uogab';
   const DIRECT_STATE_READ_URL = SUPABASE_URL + '/functions/v1/gamenfy-state-read';
+  const LAST_ACCOUNT_KEY = 'gamenfy_last_account_v1';
 
   let resolveReady;
   let readyResolved = false;
@@ -240,6 +241,23 @@
       showGate();
       return;
     }
+    // localStorage is shared by every account using this browser. On an actual
+    // account switch, remove the previous account's cached app state before the
+    // new owner's cloud baseline starts. Preserve Supabase's own persisted auth
+    // entry so clearing the cache cannot sign the new session straight back out.
+    try {
+      const previousUserId = localStorage.getItem(LAST_ACCOUNT_KEY);
+      if (previousUserId && previousUserId !== session.user.id) {
+        const keep = {};
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (key && key.indexOf('sb-') === 0) keep[key] = localStorage.getItem(key);
+        }
+        localStorage.clear();
+        Object.keys(keep).forEach((key) => localStorage.setItem(key, keep[key]));
+      }
+      localStorage.setItem(LAST_ACCOUNT_KEY, session.user.id);
+    } catch (_error) {}
     window.gamenfyAccessToken = session.access_token;
     window.gamenfyUserId = session.user.id;
     maybeLoadAutoHabitReconciler();

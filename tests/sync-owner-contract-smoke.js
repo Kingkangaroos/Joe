@@ -28,9 +28,9 @@ assert.match(unload, /p_key:\s*cloudKey,[\s\S]*?p_data:\s*state,[\s\S]*?p_expect
 assert.doesNotMatch(unload, /user_id\s*:/,
   'keepalive RPC owner identity must come from the access token, not request body');
 
-assert.match(source, /\.from\('app_state'\)[\s\S]*?\.select\('data,updated_at,restore_generation,state_version'\)[\s\S]*?\.eq\('key', cloudKey\)[\s\S]*?\.eq\('user_id', window\.gamenfyUserId\)/,
+assert.match(source, /\.from\('user_app_state'\)[\s\S]*?\.select\('data,updated_at,restore_generation,state_version'\)[\s\S]*?\.eq\('key', cloudKey\)[\s\S]*?\.eq\('user_id', window\.gamenfyUserId\)/,
   'cloud pull must explicitly bind logical key to the authenticated owner');
-assert.doesNotMatch(source, /\.from\('app_state'\)\.upsert\(/,
+assert.doesNotMatch(source, /\.from\('user_app_state'\)\.upsert\(/,
   'modern canonical sync must not bypass the server writer with a direct upsert');
 assert.doesNotMatch(source, /on_conflict=user_id,key/,
   'modern unload must not retain the legacy direct REST upsert route');

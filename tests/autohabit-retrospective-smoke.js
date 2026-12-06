@@ -52,9 +52,19 @@ const window = {
   gamenfySupabase: {
     from(table) {
       const query = {
-        table, selected: null, owner: null,
+        table, selected: null, owner: null, key: null,
         select(cols) { this.selected = cols; return this; },
-        eq(col, value) { if (col === 'user_id') this.owner = value; return this; },
+        eq(col, value) {
+          if (col === 'user_id') this.owner = value;
+          if (col === 'key') this.key = value;
+          return this;
+        },
+        maybeSingle() {
+          cloudQueries.push({ table: this.table, selected: this.selected, owner: this.owner, key: this.key });
+          if (this.key === 'health_fitbit') return Promise.resolve({ data: { key:'health_fitbit', data:healthData, updated_at:'2026-09-03T11:15:15.789Z' }, error:null });
+          if (this.key === 'rpg') return Promise.resolve({ data: { key:'rpg', data:currentRemoteRpg(), updated_at:'2026-09-03T11:12:10.174Z' }, error:null });
+          return Promise.resolve({ data:null, error:null });
+        },
         in(col, values) {
           cloudQueries.push({ table: this.table, selected: this.selected, owner: this.owner, col, values: Array.from(values) });
           return Promise.resolve({ data: [
@@ -91,7 +101,10 @@ vm.runInContext(code, context);
   let log = JSON.parse(store.rpg_habitlog_v1);
   let state = JSON.parse(store.rpg_autohabit_v1);
 
-  assert.deepEqual(cloudQueries[0], { table:'app_state', selected:'key,data,updated_at', owner:'owner-1', col:'key', values:['health_fitbit','rpg'] }, 'health and RPG baseline are read together through an explicit-owner Supabase query');
+  assert.deepEqual(cloudQueries.slice(0, 2), [
+    { table:'app_state', selected:'key,data,updated_at', owner:'owner-1', key:'health_fitbit' },
+    { table:'user_app_state', selected:'key,data,updated_at', owner:'owner-1', key:'rpg' }
+  ], 'Fitbit stays on the legacy owner integration while canonical RPG state uses the multi-account table');
   assert.equal(characterReads, 1, 'one reconcile pass snapshots the retained XP audit only once');
   assert.equal(log.walking['2026-08-31'], true, 'late finalized steps should backfill during legacy migration');
   assert.equal(log.sleep['2026-09-03'], true, 'today sleep should auto-complete');

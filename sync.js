@@ -321,7 +321,7 @@
       if (reconcileInFlight) return reconcileInFlight;
       reconcileInFlight = (async function () {
         const { data, error } = await supa
-          .from('app_state')
+          .from('user_app_state')
           .select('data,updated_at,restore_generation,state_version')
           .eq('key', cloudKey)
           .eq('user_id', window.gamenfyUserId)
@@ -459,7 +459,7 @@
 
       supa.channel('app_state_' + cloudKey + '_' + Math.random().toString(36).slice(2,8))
         .on('postgres_changes', {
-          event: '*', schema: 'public', table: 'app_state', filter: 'key=eq.' + cloudKey,
+          event: '*', schema: 'public', table: 'user_app_state', filter: 'key=eq.' + cloudKey,
         }, (payload) => {
           if (!payload.new || !payload.new.data) return;
           const result = reconcileRemoteRow(payload.new, true, 'realtime');

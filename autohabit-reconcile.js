@@ -238,13 +238,22 @@
         var cloudClient = window.gamenfySupabase;
         var ownerId = window.gamenfyUserId;
         if (!cloudClient || !ownerId) return 0;
-        var cloudResult = await cloudClient
-          .from('app_state')
-          .select('key,data,updated_at')
-          .eq('user_id', ownerId)
-          .in('key', CLOUD_KEYS);
-        if (!cloudResult || cloudResult.error) return 0;
-        rows = cloudResult.data || [];
+        var cloudResults = await Promise.all([
+          cloudClient
+            .from('app_state')
+            .select('key,data,updated_at')
+            .eq('user_id', ownerId)
+            .eq('key', 'health_fitbit')
+            .maybeSingle(),
+          cloudClient
+            .from('user_app_state')
+            .select('key,data,updated_at')
+            .eq('user_id', ownerId)
+            .eq('key', 'rpg')
+            .maybeSingle()
+        ]);
+        if (cloudResults.some(function (result) { return !result || result.error; })) return 0;
+        rows = cloudResults.map(function (result) { return result.data; }).filter(Boolean);
         healthRow = rows.find(function (row) { return row && row.key === 'health_fitbit'; });
         rpgRow = rows.find(function (row) { return row && row.key === 'rpg'; });
         byDate = healthRow && healthRow.data;

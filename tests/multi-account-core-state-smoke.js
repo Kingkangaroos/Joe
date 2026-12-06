@@ -1,0 +1,11 @@
+const fs=require('fs'); const assert=require('assert');
+const sql=fs.readFileSync('supabase/migrations/20261206163500_multi_account_core_state.sql','utf8');
+const sync=fs.readFileSync('sync.js','utf8'); const auth=fs.readFileSync('auth.js','utf8');
+assert.match(sql,/primary key\(user_id,key\)/i);
+assert.match(sql,/using \(\(select auth\.uid\(\)\)=user_id\)/i);
+assert.match(sql,/revoke execute[\s\S]*from public,anon,authenticated,service_role/i);
+assert.match(sync,/\.from\('user_app_state'\)/);
+assert.match(sync,/table: 'user_app_state'/);
+assert.match(auth,/previousUserId && previousUserId !== session\.user\.id/);
+assert.match(auth,/localStorage\.clear\(\)/);
+console.log('multi-account core state smoke passed');

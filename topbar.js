@@ -341,7 +341,7 @@ body.topbar-modal-open { overflow: hidden; touch-action: none; }
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         const { data, error } = await supa
-          .from('app_state')
+          .from('user_app_state')
           .select('data,restore_generation,state_version')
           .eq('key', 'health')
           .eq('user_id', window.gamenfyUserId)
