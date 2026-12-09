@@ -47,7 +47,7 @@
   function isDone(key,date){var l=logLoad();return !!(l[key]&&l[key][date||todayKey()]);}
   function setDone(key,date,val){var l=logLoad();l[key]=l[key]||{};if(val)l[key][date]=true;else delete l[key][date];logSave(l);}
   function markAutoOverride(key,date,suppressed){
-    if(key!=='walking'&&key!=='sleep')return;
+    if(key!=='walking'&&key!=='sleep'&&key!=='workout')return;
     if(typeof window.setAutoHabitManualOverride==='function'){
       try{window.setAutoHabitManualOverride(key,date,suppressed);return;}catch(e){}
     }

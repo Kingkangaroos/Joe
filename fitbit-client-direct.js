@@ -33,14 +33,16 @@
     try {
       var body = await fitbitRequest('?client_reauth=1', { method: 'POST', body: '{}' });
       if (!body.url) throw new Error('Geen veilige herstellink ontvangen');
-      if (popup) popup.location.replace(body.url); else window.location.assign(body.url);
+      if (popup && !popup.closed) { popup.opener = null; popup.location.replace(body.url); }
+      else window.location.assign(body.url);
       return true;
     } catch (error) {
       try { if (popup) popup.close(); } catch (_error) {}
-      if (button) { button.disabled = false; button.textContent = oldText || 'Fitbit opnieuw koppelen'; }
       if (typeof window.showToast === 'function') window.showToast(error.message || 'Fitbit-koppeling mislukt', 4000);
       else window.alert(error.message || 'Fitbit-koppeling mislukt');
       return false;
+    } finally {
+      if (button) { button.disabled = false; button.textContent = oldText || 'Fitbit opnieuw koppelen'; }
     }
   };
 
@@ -62,6 +64,15 @@
     catch (_error) { return null; }
   }
   window.gamenfyCheckFitbitConnection = checkConnectionStatus;
+  window.addEventListener('focus', async function () {
+    if (!window.gamenfyUserId) return;
+    var previous = window.gamenfyFitbitStatus;
+    var current = await checkConnectionStatus();
+    if (current && (!previous || current.lastSyncAt !== previous.lastSyncAt || current.needsReauth !== previous.needsReauth)) {
+      if (typeof hmData !== 'undefined') hmData = null;
+      if (typeof loadHealthMetrics === 'function') await loadHealthMetrics();
+    }
+  });
 
   function dateObjectFromFitbit(fb) {
     var out = { byDate: {}, hevy: {}, lastHealthDate: null };
@@ -70,6 +81,7 @@
       if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !v || typeof v !== 'object') return;
       out.byDate[k] = {
         steps: v.steps != null ? Math.round(Number(v.steps)) : 0,
+        workoutRecorded: v.workoutRecorded === true,
         energy: 0,
         weight: v.weightKg != null ? Number(v.weightKg) : 0,
         sleep: v.sleepMinutes != null ? Math.round(Number(v.sleepMinutes)) : 0,

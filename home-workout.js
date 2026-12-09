@@ -65,7 +65,7 @@
       '<p>Je habit-level meet regelmaat, niet spiermassa of trainingszwaarte. Kies je trainingsweek zelf.</p></details>' +
       '<details class="hw-details"><summary>Energie & herstel</summary><p>Lang niets gegeten? Neem eerst iets kleins, bijvoorbeeld een banaan of boterham, en drink wat. Train pas als je je goed voelt. Eet daarna je normale maaltijd met eiwit en koolhydraten.</p>' +
       '<p>Duizelig, slap of pijn? Stop. Herhaald bijna flauwvallen: bespreek het met je huisarts. Flauwvallen tijdens inspanning vraagt directe medische beoordeling.</p></details>' +
-      '<p class="hw-note">Een uitgevoerde workout of mobility-sessie telt voor deze ene habit. Vink pas af na je sessie. Geen extra XP per oefening. Twintig minuten is de bovengrens; sla zo nodig een extra set over om rustig af te sluiten.</p>';
+      '<p class="hw-note">Een uitgevoerde workout of mobility-sessie telt voor deze ene habit. Fitbit vinkt een geregistreerde training automatisch af. Je kunt een andere sessie zelf afvinken. Geen extra XP per oefening. Twintig minuten is de bovengrens; sla zo nodig een extra set over om rustig af te sluiten.</p>';
   }
   function shell(date) {
     return '<section class="hw-plan" aria-label="Workout en mobility routine"><div class="hw-controls">' +

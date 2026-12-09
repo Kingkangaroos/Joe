@@ -320,13 +320,21 @@
       if (!supa || !window.gamenfyUserId) return { found: false, ignored: false, replayed: false, remote: null };
       if (reconcileInFlight) return reconcileInFlight;
       reconcileInFlight = (async function () {
-        const { data, error } = await supa
+        const ownerId = window.gamenfyUserId;
+        let { data, error } = await supa
           .from('user_app_state')
           .select('data,updated_at,restore_generation,state_version')
           .eq('key', cloudKey)
           .eq('user_id', window.gamenfyUserId)
           .maybeSingle();
-        if (error) throw error;
+        if (error) {
+          if (cloudKey !== 'rpg' || typeof window.gamenfyReadState !== 'function') throw error;
+          const rows = await window.gamenfyReadState(['rpg']);
+          // Only the canonical reader supplies the generation/version needed for safe replay.
+          if (!rows || !rows.rpg || rows.rpg.state_version == null || rows.rpg.restore_generation == null) throw error;
+          data = rows.rpg;
+        }
+        if (ownerId !== window.gamenfyUserId) throw new Error('Gamenfy-account gewijzigd');
         return reconcileRemoteRow(data || null, !!allowDelete, source || 'pull');
       })();
       try {
@@ -505,7 +513,7 @@
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
   function setOverride(key, suppressed) {
-    if (key !== 'walking' && key !== 'sleep') return;
+    if (key !== 'walking' && key !== 'sleep' && key !== 'workout') return;
     const date = todayStr();
     if (typeof window.setAutoHabitManualOverride === 'function') {
       try { window.setAutoHabitManualOverride(key, date, suppressed); return; } catch (e) {}
@@ -611,7 +619,7 @@
     return /^\d{4}-\d{2}-\d{2}$/.test(String(date || ''));
   }
   function setDatedOverride(key, date, suppressed) {
-    if (key !== 'walking' && key !== 'sleep') return;
+    if (key !== 'walking' && key !== 'sleep' && key !== 'workout') return;
     if (typeof window.setAutoHabitManualOverride === 'function') {
       try { window.setAutoHabitManualOverride(key, date, suppressed); return; } catch (e) {}
     }

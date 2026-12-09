@@ -1332,6 +1332,7 @@ textarea {
   <!-- Health metrics (v7.3 — Apple Health style) -->
   <div class="sec-title" style="margin-top:4px">Health</div>
   <div id="hmStale"></div>
+  <p id="hmWorkoutStatus" class="hm-sub" hidden></p>
   <div class="hm-grid" id="hmGrid">
     <div class="hm-card hm-loading">Loading health data…</div>
   </div>
@@ -4683,6 +4684,7 @@ async function hmFetchAll(force){
         const cur = { steps:0, energy:0, weight:0, sleep:0, rhr:0, hrv:0, breathing:0, spo2:0, distance:0 };
         out.byDate[k] = {
           steps:  v.steps!=null ? Math.round(Number(v.steps)) : cur.steps,
+          workoutRecorded: v.workoutRecorded === true,
           energy: cur.energy,
           weight: v.weightKg!=null ? Number(v.weightKg) : cur.weight,
           sleep:  v.sleepMinutes!=null ? Math.round(Number(v.sleepMinutes)) : cur.sleep,
@@ -4781,7 +4783,7 @@ function hmMetricDefs(d){
     { id:'spo2',      label:'SpO2 (estimate)',  unit:'%',   color:'#C9527A', getter:g.spo2,      today:(latest(g.spo2)||{val:0}).val,      sub: anySpo2 ? ((dailySub(g.spo2,'spo2','%') || '') + ' \u00b7 wrist sensor, can be noisy') : air.sub },
     { id:'distance',  label:'Distance',         unit:'km',  color:'#B8863B', getter:g.distance,  today:(latest(g.distance)||{val:0}).val,  sub: anyDistance ? (dailySub(g.distance,'distance',' km') || air.sub) : air.sub },
     { id:'energy', label:'Active Energy',   unit:'kcal',color:HM_COLORS.energy, getter:g.energy, today:g.energy(hmDateStr(0))||0, sub: dailySub(g.energy,'energy') || 'No energy data yet' },
-    { id:'volume', label:'Training Volume', unit:'kg',  color:HM_COLORS.volume, getter:g.volume, today:(latest(g.volume)||{val:0}).val, sub:(latest(g.volume)?('last '+(latest(g.volume).date===hmDateStr(0)?'today':latest(g.volume).date.slice(5))):'no workouts yet') },
+    { id:'volume', label:'Training Volume', unit:'kg',  color:HM_COLORS.volume, getter:g.volume, today:(latest(g.volume)||{val:0}).val, sub:(latest(g.volume)?('last '+(latest(g.volume).date===hmDateStr(0)?'today':latest(g.volume).date.slice(5))):'no Hevy volume yet') },
     { id:'weight', label:'Weight',          unit:'kg',  color:HM_COLORS.weight, getter:g.weight, today:(latest(g.weight)||{val:0}).val, sub:(latest(g.weight)?('logged '+latest(g.weight).date.slice(5)):'no weight data') }
   ];
 }
@@ -4798,7 +4800,7 @@ function hmStaleBanner(d){
   if(days < 2) return '';
   return '<div class="hm-stale"><b>Gezondheidsdata staat stil.</b> Laatste meting: '+last
     + ' (' + days + ' dagen geleden) \u2014 de cijfers hieronder zijn dus verouderd. '
-    + 'De automatische sync kan pas verder zodra de toestemming is hersteld.'
+    + (window.gamenfyFitbitStatus && window.gamenfyFitbitStatus.needsReauth ? 'Google vraagt opnieuw toestemming.' : 'Controleer de laatste synchronisatie in Google Health.')
     + '<button class="hm-reconnect" type="button" onclick="gamenfyReconnectFitbit(this)">Fitbit opnieuw koppelen</button></div>';
 }
 
@@ -4809,6 +4811,16 @@ async function loadHealthMetrics(){
   const defs = hmMetricDefs(d);
   const warn = document.getElementById('hmStale');
   if(warn) warn.innerHTML = hmStaleBanner(d);
+  const workoutStatus = document.getElementById('hmWorkoutStatus');
+  if (workoutStatus) {
+    const dates = Object.keys(d.byDate || {}).filter(date => d.byDate[date].workoutRecorded === true).sort();
+    const last = dates[dates.length - 1];
+    workoutStatus.hidden = !last;
+    if (last) {
+      const label = last === hmDateStr(0) ? 'vandaag' : new Date(last + 'T12:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' });
+      workoutStatus.textContent = 'Laatste Fitbit-training · ' + label;
+    }
+  }
   grid.innerHTML = defs.map(m=>{
     const bars = hmBars(hmSeries(14, m.getter), m.color, 30);
     const val = m.today ? m.today.toLocaleString() : '—';
