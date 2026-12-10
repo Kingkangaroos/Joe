@@ -81,6 +81,7 @@
     let restoreGeneration = 0;
     let stateVersion = 0;
     let reconcileInFlight = null;
+    let pushing = false;
 
     const origSet = localStorage.setItem.bind(localStorage);
     const origRemove = localStorage.removeItem.bind(localStorage);
@@ -346,6 +347,8 @@
 
     async function pushNow() {
       if (!supa || !ready || !window.gamenfyUserId) return;
+      if (pushing) return;
+      const ownerId = window.gamenfyUserId;
       const state = collect();
       const json = JSON.stringify(state);
       const dirty = loadDirty();
@@ -355,13 +358,32 @@
       const cutoff = Date.now();
       const expectedGeneration = restoreGeneration;
       const expectedVersion = stateVersion;
+      pushing = true;
       try {
-        const { data, error } = await supa.rpc('gamenfy_write_app_state', {
+        const args = {
           p_key: cloudKey,
           p_data: state,
           p_expected_generation: expectedGeneration,
           p_expected_version: expectedVersion,
-        });
+        };
+        let { data, error, status } = await supa.rpc('gamenfy_write_app_state', args);
+        if (window.gamenfyUserId !== ownerId) return;
+        const unavailable = error && (error.code === 'PGRST002' || error.code === 'PGRST003' || [502, 503, 504].includes(status));
+        if (cloudKey === 'rpg' && unavailable && typeof window.gamenfyAuthHeaders === 'function') {
+          const res = await fetch(SUPABASE_URL + '/functions/v1/gamenfy-rpg-write', {
+            method: 'POST',
+            headers: window.gamenfyAuthHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify(args),
+          });
+          if (window.gamenfyUserId !== ownerId) return;
+          if (res.ok) {
+            data = await res.json();
+            error = null;
+          } else if (res.status === 409) {
+            error = { code: '40001' };
+          }
+        }
+        if (window.gamenfyUserId !== ownerId) return;
 
         if (error) {
           if (isCasConflict(error)) {
@@ -399,7 +421,7 @@
         clearDirtyThrough(cutoff);
         forcePush = false;
         if (Object.keys(loadDirty().items || {}).length) schedulePush();
-      } catch (e) {}
+      } catch (e) {} finally { pushing = false; }
     }
 
     function schedulePush() {

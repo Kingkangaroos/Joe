@@ -55,6 +55,11 @@
     card.id = 'fitbitConnectionAlert';
     card.style.cssText = 'margin:0 0 12px;padding:13px 14px;border:1px solid #E8C889;border-radius:14px;background:#FDF3E2;color:#6B4E12;font:500 12px/1.45 Inter,sans-serif';
     card.innerHTML = '<b style="display:block;color:#4A3608;margin-bottom:3px">Fitbit heeft opnieuw toestemming nodig</b><span>Je laatste metingen blijven zichtbaar, maar worden niet bijgewerkt.</span><button type="button" style="display:block;width:100%;margin-top:9px;border:0;border-radius:10px;background:#4A3608;color:white;padding:10px;font-weight:800;cursor:pointer">Fitbit opnieuw koppelen</button>';
+    var privacy = document.createElement('a');
+    privacy.href = '/privacy.html#fitbit';
+    privacy.textContent = 'Welke gegevens gebruikt Gamenfy?';
+    privacy.style.cssText = 'display:inline-block;margin-top:8px;color:inherit';
+    card.appendChild(privacy);
     card.querySelector('button').addEventListener('click', function () { window.gamenfyReconnectFitbit(this); });
     if (!old) anchor.parentNode.insertBefore(card, anchor);
   }

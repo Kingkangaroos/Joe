@@ -4,6 +4,16 @@ Gamenfy leest Fitbit via de Google Health API v4. Gebruik in Google Cloud het be
 
 De client heeft als geautoriseerde redirect-URI `https://ttxjsoahmtennnufgeqx.supabase.co/functions/v1/fitbit-sync`. De server gebruikt de bestaande secrets GOOGLE_CLIENT_ID en GOOGLE_CLIENT_SECRET. Google vraagt om leestoegang tot activiteit, slaap en de bestaande gezondheidsmetingen.
 
+Als **Publish app** verwijst naar **Branding**, open dan [Branding](https://console.cloud.google.com/auth/branding) in het project Gamenfy. Gebruik je eigen ondersteunings- en contactadres waar Google daarom vraagt. De openbare pagina's voor de drie linkvelden staan hieronder.
+
+| Veld in Google Cloud | Gamenfy-adres |
+| --- | --- |
+| Application home page | https://joe-silk.vercel.app/over.html |
+| Application privacy policy link | https://joe-silk.vercel.app/privacy.html |
+| Application terms of service link | https://joe-silk.vercel.app/voorwaarden.html |
+
+Sla de configuratie op. Open daarna [Audience](https://console.cloud.google.com/auth/audience), kies **Publish app** en controleer of er **In production** staat. Open [Body in Gamenfy](https://joe-silk.vercel.app/character.html#hmStale) en kies **Fitbit opnieuw koppelen** met het Google-account van de Fitbit. De datum in Body laat zien of er nieuwe metingen zijn binnengekomen.
+
 ## Synchronisatie
 
 Dezelfde functie, `fitbit-sync`, verwerkt de OAuth-callback en de beveiligde uurtaak `fitbit-sync-hourly` op minuut 15. De knop, de callback en de uurtaak gebruiken een directe databaseverbinding. Alleen de aangemelde eigenaar kan een tijdelijke koppellink aanmaken. De callback verbruikt de OAuth-state eenmaal.

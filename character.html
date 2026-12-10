@@ -4794,14 +4794,15 @@ function hmMetricDefs(d){
 // moving. Two-day threshold: tolerates a normal sync hiccup, catches an outage.
 function hmStaleBanner(d){
   const last = d && d.lastHealthDate;
-  if(!last) return '<div class="hm-stale"><b>Nog geen Fitbit-data geladen.</b> Controleer de koppeling hieronder.<button class="hm-reconnect" type="button" onclick="gamenfyReconnectFitbit(this)">Fitbit opnieuw koppelen</button></div>';
+  const reconnect = '<button class="hm-reconnect" type="button" onclick="gamenfyReconnectFitbit(this)">Fitbit opnieuw koppelen</button> <a style="color:inherit" href="/privacy.html#fitbit">Welke gegevens gebruikt Gamenfy?</a></div>';
+  if(!last) return '<div class="hm-stale"><b>Nog geen Fitbit-data geladen.</b> Controleer de koppeling hieronder.' + reconnect;
   const p = last.split('-').map(Number);
   const days = Math.round((new Date(hmDateStr(0)) - new Date(p[0], p[1]-1, p[2])) / 86400000);
   if(days < 2) return '';
   return '<div class="hm-stale"><b>Gezondheidsdata staat stil.</b> Laatste meting: '+last
     + ' (' + days + ' dagen geleden) \u2014 de cijfers hieronder zijn dus verouderd. '
     + (window.gamenfyFitbitStatus && window.gamenfyFitbitStatus.needsReauth ? 'Google vraagt opnieuw toestemming.' : 'Controleer de laatste synchronisatie in Google Health.')
-    + '<button class="hm-reconnect" type="button" onclick="gamenfyReconnectFitbit(this)">Fitbit opnieuw koppelen</button></div>';
+    + reconnect;
 }
 
 async function loadHealthMetrics(){
