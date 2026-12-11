@@ -33,14 +33,16 @@
     try {
       var body = await fitbitRequest('?client_reauth=1', { method: 'POST', body: '{}' });
       if (!body.url) throw new Error('Geen veilige herstellink ontvangen');
-      if (popup) popup.location.replace(body.url); else window.location.assign(body.url);
+      if (popup && !popup.closed) { popup.opener = null; popup.location.replace(body.url); }
+      else window.location.assign(body.url);
       return true;
     } catch (error) {
       try { if (popup) popup.close(); } catch (_error) {}
-      if (button) { button.disabled = false; button.textContent = oldText || 'Fitbit opnieuw koppelen'; }
       if (typeof window.showToast === 'function') window.showToast(error.message || 'Fitbit-koppeling mislukt', 4000);
       else window.alert(error.message || 'Fitbit-koppeling mislukt');
       return false;
+    } finally {
+      if (button) { button.disabled = false; button.textContent = oldText || 'Fitbit opnieuw koppelen'; }
     }
   };
 
@@ -53,6 +55,11 @@
     card.id = 'fitbitConnectionAlert';
     card.style.cssText = 'margin:0 0 12px;padding:13px 14px;border:1px solid #E8C889;border-radius:14px;background:#FDF3E2;color:#6B4E12;font:500 12px/1.45 Inter,sans-serif';
     card.innerHTML = '<b style="display:block;color:#4A3608;margin-bottom:3px">Fitbit heeft opnieuw toestemming nodig</b><span>Je laatste metingen blijven zichtbaar, maar worden niet bijgewerkt.</span><button type="button" style="display:block;width:100%;margin-top:9px;border:0;border-radius:10px;background:#4A3608;color:white;padding:10px;font-weight:800;cursor:pointer">Fitbit opnieuw koppelen</button>';
+    var privacy = document.createElement('a');
+    privacy.href = '/privacy.html#fitbit';
+    privacy.textContent = 'Welke gegevens gebruikt Gamenfy?';
+    privacy.style.cssText = 'display:inline-block;margin-top:8px;color:inherit';
+    card.appendChild(privacy);
     card.querySelector('button').addEventListener('click', function () { window.gamenfyReconnectFitbit(this); });
     if (!old) anchor.parentNode.insertBefore(card, anchor);
   }
@@ -62,6 +69,15 @@
     catch (_error) { return null; }
   }
   window.gamenfyCheckFitbitConnection = checkConnectionStatus;
+  window.addEventListener('focus', async function () {
+    if (!window.gamenfyUserId) return;
+    var previous = window.gamenfyFitbitStatus;
+    var current = await checkConnectionStatus();
+    if (current && (!previous || current.lastSyncAt !== previous.lastSyncAt || current.needsReauth !== previous.needsReauth)) {
+      if (typeof hmData !== 'undefined') hmData = null;
+      if (typeof loadHealthMetrics === 'function') await loadHealthMetrics();
+    }
+  });
 
   function dateObjectFromFitbit(fb) {
     var out = { byDate: {}, hevy: {}, lastHealthDate: null };
@@ -70,6 +86,7 @@
       if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !v || typeof v !== 'object') return;
       out.byDate[k] = {
         steps: v.steps != null ? Math.round(Number(v.steps)) : 0,
+        workoutRecorded: v.workoutRecorded === true,
         energy: 0,
         weight: v.weightKg != null ? Number(v.weightKg) : 0,
         sleep: v.sleepMinutes != null ? Math.round(Number(v.sleepMinutes)) : 0,

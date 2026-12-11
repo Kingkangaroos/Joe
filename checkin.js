@@ -361,7 +361,7 @@
       // A reset explicitly says history before resetDate no longer counts.
       // For Fitbit-backed missions, mark those pruned dates manual-off so the
       // retrospective reconciler cannot reconstruct pre-reset history later.
-      if ((key === 'walking' || key === 'sleep') && removed.length) {
+      if ((key === 'walking' || key === 'sleep' || key === 'workout') && removed.length) {
         const auto = load(AUTO_KEY, {});
         removed.forEach((date) => { auto[key + ':' + date] = 'manual-off'; });
         save(AUTO_KEY, auto);

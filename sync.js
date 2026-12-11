@@ -81,6 +81,7 @@
     let restoreGeneration = 0;
     let stateVersion = 0;
     let reconcileInFlight = null;
+    let pushing = false;
 
     const origSet = localStorage.setItem.bind(localStorage);
     const origRemove = localStorage.removeItem.bind(localStorage);
@@ -320,13 +321,21 @@
       if (!supa || !window.gamenfyUserId) return { found: false, ignored: false, replayed: false, remote: null };
       if (reconcileInFlight) return reconcileInFlight;
       reconcileInFlight = (async function () {
-        const { data, error } = await supa
+        const ownerId = window.gamenfyUserId;
+        let { data, error } = await supa
           .from('user_app_state')
           .select('data,updated_at,restore_generation,state_version')
           .eq('key', cloudKey)
           .eq('user_id', window.gamenfyUserId)
           .maybeSingle();
-        if (error) throw error;
+        if (error) {
+          if (cloudKey !== 'rpg' || typeof window.gamenfyReadState !== 'function') throw error;
+          const rows = await window.gamenfyReadState(['rpg']);
+          // Only the canonical reader supplies the generation/version needed for safe replay.
+          if (!rows || !rows.rpg || rows.rpg.state_version == null || rows.rpg.restore_generation == null) throw error;
+          data = rows.rpg;
+        }
+        if (ownerId !== window.gamenfyUserId) throw new Error('Gamenfy-account gewijzigd');
         return reconcileRemoteRow(data || null, !!allowDelete, source || 'pull');
       })();
       try {
@@ -338,6 +347,8 @@
 
     async function pushNow() {
       if (!supa || !ready || !window.gamenfyUserId) return;
+      if (pushing) return;
+      const ownerId = window.gamenfyUserId;
       const state = collect();
       const json = JSON.stringify(state);
       const dirty = loadDirty();
@@ -347,13 +358,32 @@
       const cutoff = Date.now();
       const expectedGeneration = restoreGeneration;
       const expectedVersion = stateVersion;
+      pushing = true;
       try {
-        const { data, error } = await supa.rpc('gamenfy_write_app_state', {
+        const args = {
           p_key: cloudKey,
           p_data: state,
           p_expected_generation: expectedGeneration,
           p_expected_version: expectedVersion,
-        });
+        };
+        let { data, error, status } = await supa.rpc('gamenfy_write_app_state', args);
+        if (window.gamenfyUserId !== ownerId) return;
+        const unavailable = error && (error.code === 'PGRST002' || error.code === 'PGRST003' || [502, 503, 504].includes(status));
+        if (cloudKey === 'rpg' && unavailable && typeof window.gamenfyAuthHeaders === 'function') {
+          const res = await fetch(SUPABASE_URL + '/functions/v1/gamenfy-rpg-write', {
+            method: 'POST',
+            headers: window.gamenfyAuthHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify(args),
+          });
+          if (window.gamenfyUserId !== ownerId) return;
+          if (res.ok) {
+            data = await res.json();
+            error = null;
+          } else if (res.status === 409) {
+            error = { code: '40001' };
+          }
+        }
+        if (window.gamenfyUserId !== ownerId) return;
 
         if (error) {
           if (isCasConflict(error)) {
@@ -391,7 +421,7 @@
         clearDirtyThrough(cutoff);
         forcePush = false;
         if (Object.keys(loadDirty().items || {}).length) schedulePush();
-      } catch (e) {}
+      } catch (e) {} finally { pushing = false; }
     }
 
     function schedulePush() {
@@ -505,7 +535,7 @@
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
   function setOverride(key, suppressed) {
-    if (key !== 'walking' && key !== 'sleep') return;
+    if (key !== 'walking' && key !== 'sleep' && key !== 'workout') return;
     const date = todayStr();
     if (typeof window.setAutoHabitManualOverride === 'function') {
       try { window.setAutoHabitManualOverride(key, date, suppressed); return; } catch (e) {}
@@ -611,7 +641,7 @@
     return /^\d{4}-\d{2}-\d{2}$/.test(String(date || ''));
   }
   function setDatedOverride(key, date, suppressed) {
-    if (key !== 'walking' && key !== 'sleep') return;
+    if (key !== 'walking' && key !== 'sleep' && key !== 'workout') return;
     if (typeof window.setAutoHabitManualOverride === 'function') {
       try { window.setAutoHabitManualOverride(key, date, suppressed); return; } catch (e) {}
     }

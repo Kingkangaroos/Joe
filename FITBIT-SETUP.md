@@ -1,6 +1,30 @@
-# Fitbit Air → Gamenfy via de Google Health API
+# Fitbit in Gamenfy
 
-## Huidige productie — 7 september 2026
+Gamenfy leest Fitbit via de Google Health API v4. Gebruik in Google Cloud het bestaande project Gamenfy en de OAuth-webclient gamenfy-sync. Controleer in Google Auth Platform onder Audience de publicatiestatus. Bij een externe app in Testing verloopt toestemming voor deze health-scopes na zeven dagen. Gebruik voor de bestaande persoonlijke koppeling In production en geef daarna opnieuw toestemming vanuit Body in Gamenfy.
+
+De client heeft als geautoriseerde redirect-URI `https://ttxjsoahmtennnufgeqx.supabase.co/functions/v1/fitbit-sync`. De server gebruikt de bestaande secrets GOOGLE_CLIENT_ID en GOOGLE_CLIENT_SECRET. Google vraagt om leestoegang tot activiteit, slaap en de bestaande gezondheidsmetingen.
+
+Als **Publish app** verwijst naar **Branding**, open dan [Branding](https://console.cloud.google.com/auth/branding) in het project Gamenfy. Gebruik je eigen ondersteunings- en contactadres waar Google daarom vraagt. De openbare pagina's voor de drie linkvelden staan hieronder.
+
+| Veld in Google Cloud | Gamenfy-adres |
+| --- | --- |
+| Application home page | https://joe-silk.vercel.app/over.html |
+| Application privacy policy link | https://joe-silk.vercel.app/privacy.html |
+| Application terms of service link | https://joe-silk.vercel.app/voorwaarden.html |
+
+Sla de configuratie op. Open daarna [Audience](https://console.cloud.google.com/auth/audience), kies **Publish app** en controleer of er **In production** staat. Open [Body in Gamenfy](https://joe-silk.vercel.app/character.html#hmStale) en kies **Fitbit opnieuw koppelen** met het Google-account van de Fitbit. De datum in Body laat zien of er nieuwe metingen zijn binnengekomen.
+
+## Synchronisatie
+
+Dezelfde functie, `fitbit-sync`, verwerkt de OAuth-callback en de beveiligde uurtaak `fitbit-sync-hourly` op minuut 15. De knop, de callback en de uurtaak gebruiken een directe databaseverbinding. Alleen de aangemelde eigenaar kan een tijdelijke koppellink aanmaken. De callback verbruikt de OAuth-state eenmaal.
+
+De functie verwerkt de laatste 14 kalenderdagen en bewaart maximaal 60 gemeten dagen in de Fitbit-rij van de eigenaar. Bij het openen van de app verwerkt de missielogica 10.000 stappen, 420 minuten slaap op de ontwaakdag en een afgeronde Google Health-trainingssessie op de lokale startdag. Meerdere trainingen op dezelfde dag tellen één keer voor de workoutmissie. Handmatige correcties blijven leidend.
+
+Een gedeeltelijke eerste import of een import zonder metingen krijgt een aparte melding. De tijd van de laatste geslaagde gegevensimport verandert alleen wanneer gegevens zijn ontvangen.
+
+[Google OAuth en de testperiode](https://developers.google.com/identity/protocols/oauth2#expiration) · [Google Health-trainingen](https://developers.google.com/health/data-types/workouts)
+
+## Historische inrichting — 7 september 2026
 
 De actieve health-bron blijft uitsluitend `app_state.health_fitbit`, maar de geplande ingest loopt nu via `fitbit-sync-direct`.
 
@@ -48,82 +72,3 @@ Legacy/inert:
 - die legacy-row hoeft niet destructief verwijderd te worden om de huidige integratie correct te laten werken.
 
 Regression: actieve `.js`, `.html` en `.ts` broncode mag de legacy app-state key of oude function-routes niet opnieuw introduceren; zie `tests/deprecated-health-source-smoke.js`.
-
-## Oorspronkelijke Google Health setup
-
-**Status juli 2026:** dev.fitbit.com accepteert geen nieuwe app-registraties
-meer (Joey bevestigde dit; nieuwe integraties moeten naar de Google Health
-API, live sinds eind mei op health.googleapis.com/v4). Joey's setup — vers
-Google-account + Fitbit Air in de Google Health app — is precies wat de
-nieuwe API vereist. Route A (legacy) is vervallen; dit is nu het plan.
-
-## Joey's stappen (~15 min, eenmalig) — Google Cloud Console
-1. Ga naar https://console.cloud.google.com → log in met het Google-account
-   waar je Fitbit Air aan hangt → "Create project" → naam: `Gamenfy`.
-2. Menu → **APIs & Services → Library** → zoek **"Google Health API"** →
-   **Enable**.
-3. Menu → **APIs & Services → OAuth consent screen**:
-   - User type: **External** → Create
-   - App name `Gamenfy`, support-email = je eigen mail → opslaan
-   - Publishing status laten op **Testing** en jezelf toevoegen als
-     **Test user** (jouw Gmail). Geen verificatie nodig zolang alleen jij
-     de gebruiker bent.
-4. Menu → **APIs & Services → Credentials** → **Create credentials →
-   OAuth client ID** → type **Web application**:
-   - Name: `gamenfy-sync`
-   - Authorized redirect URI (exact):
-     `https://ttxjsoahmtennnufgeqx.supabase.co/functions/v1/fitbit-sync`
-5. Kopieer de **Client ID** en **Client Secret** → plak beide in de chat
-   bij Claudia.
-
-## Wat Claudia daarna doet
-1. Herschrijft `server/fitbit-sync/index.ts`: Google OAuth 2.0
-   (accounts.google.com authorize + oauth2.googleapis.com token) i.p.v.
-   Fitbit OAuth, en data-pull van **health.googleapis.com/v4** (bundles:
-   activity/steps, sleep, heart rate/RHR, body/weight).
-2. Deployt, stuurt Joey één autorisatie-link → "Toestaan" op je telefoon.
-3. Dagelijkse pull → `app_state.health_fitbit` → Body-tab + Jarvis-context.
-
-## Let op bij het credentials-formulier
-- **Authorised JavaScript origins: LEEG laten** (dat veld is voor browser-apps;
-  een URL met pad geeft daar "Invalid origin").
-- De URL hoort bij **Authorised redirect URIs** (het veld eronder), zonder
-  querytekens — de functie herkent de callback aan Google's eigen ?code=.
-
-## Bekende kanttekening
-Testing-mode met restricted scopes kan periodieke her-consent vragen
-(Google verloopt refresh tokens van test-apps soms na 7 dagen). De sync
-detecteert dat en meldt het; werkt het storend, dan is app-verificatie
-of een andere bron het vervolg — eerst kijken hoe het zich gedraagt.
-
-## Archief — eerdere situatie (mei 2026, vervallen)
-De Fitbit-app bestaat inderdaad niet meer — hij heet nu de **Google Health app**
-(iOS 16.4+). De Fitbit Air koppel je dáárin met je Google-account. De
-developer-API op dev.fitbit.com blijft gewoon werken (Strava/MFP draaien erop);
-je logt daar in met je Google-account. Ons plan verandert dus niet.
-
-## Joey's stappen (±15 min)
-0. Installeer de **Google Health** app uit de App Store, log in met je
-   Google-account en koppel de Fitbit Air volgens de app-instructies.
-1. Ga naar https://dev.fitbit.com/apps → log in met je Fitbit/Google-account →
-   **Register an app**.
-2. Vul in:
-   - Application name: `Gamenfy` · Description/website: je Vercel-URL
-   - OAuth 2.0 Application Type: **Personal**  ← belangrijk (geeft intraday + alleen jouw data)
-   - Redirect URL: `https://ttxjsoahmtennnufgeqx.supabase.co/functions/v1/fitbit-sync`
-   - Access: Read Only
-3. Na opslaan zie je **Client ID** en **Client Secret** → plak die twee in de chat
-   bij Claudia. Meer is er niet.
-
-## Wat Claudia daarna doet (voorbereid in `server/fitbit-sync/index.ts`)
-1. Vult client id/secret in, deployt de functie.
-2. Stuurt Joey één autorisatie-link → jij tikt "Toestaan" op je telefoon.
-3. Functie wisselt de code om, bewaart tokens in `app_state.fitbit_tokens`
-   (server-side rij, buiten de device-sync), en ververst ze automatisch.
-4. Een dagelijkse cron (Supabase scheduled function, zelfde patroon als
-   send-daily-push) pullt gisteren+vandaag → `app_state.health_fitbit`.
-5. Body-tab leest die rij (read-only fetch zoals de Hevy-widget), Jarvis krijgt
-   de kerncijfers in zijn context.
-
-## Scopes
-`activity heartrate sleep weight profile` — read-only.

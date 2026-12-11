@@ -193,6 +193,7 @@
         </div>
         <div id="gamenfy-auth-message" role="status" aria-live="polite"></div>
         <p class="gamenfy-auth-note">Deel je wachtwoord nooit in een chat. Het wordt rechtstreeks en versleuteld door Supabase Auth verwerkt.</p>
+        <nav aria-label="Over Gamenfy"><a href="/over.html">Over Gamenfy</a> · <a href="/privacy.html">Privacy</a> · <a href="/voorwaarden.html">Voorwaarden</a></nav>
       </form>`;
     document.body.appendChild(gate);
     const form = document.getElementById('gamenfy-auth-form');

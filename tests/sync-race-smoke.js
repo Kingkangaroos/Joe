@@ -20,12 +20,13 @@ class Storage{
 function deferred(){let resolve,reject;const promise=new Promise((res,rej)=>{resolve=res;reject=rej;});return {promise,resolve,reject};}
 async function settle(turns=12){for(let i=0;i<turns;i++)await Promise.resolve();}
 
-function buildHarness({seed={},remoteData={},remoteUpdatedAt='2020-01-01T00:00:00.000Z',conflictOnce=false,conflictRemoteData=null}={}){
+function buildHarness({seed={},remoteData={},remoteUpdatedAt='2020-01-01T00:00:00.000Z',conflictOnce=false,conflictRemoteData=null,rpcFailure=null}={}){
   const localStorage=new Storage(seed);
   const auth=deferred();
   const timers=[];
   const intervals=[];
   const writes=[];
+  const directWrites=[];
   const listeners={};
   let realtime=null;
   let applied=0;
@@ -55,6 +56,7 @@ function buildHarness({seed={},remoteData={},remoteUpdatedAt='2020-01-01T00:00:0
     },
     async rpc(name,args){
       assert.equal(name,'gamenfy_write_app_state');
+      if(rpcFailure) return {data:null,error:{code:rpcFailure.code},status:rpcFailure.status};
       assert.equal(args.p_key,'rpg');
       assert.equal(args.p_expected_generation,serverGeneration);
       if(shouldConflict){
@@ -100,6 +102,7 @@ function buildHarness({seed={},remoteData={},remoteUpdatedAt='2020-01-01T00:00:0
     gamenfySupabase:supa,
     gamenfyUserId:'user-test',
     gamenfyAccessToken:'token-test',
+    gamenfyAuthHeaders(extra){return {...extra,Authorization:'Bearer test-session'};},
     addEventListener(type,fn){listeners['window:'+type]=fn;}
   };
   const document={hidden:false,addEventListener(type,fn){listeners['document:'+type]=fn;}};
@@ -109,7 +112,23 @@ function buildHarness({seed={},remoteData={},remoteUpdatedAt='2020-01-01T00:00:0
     setTimeout(fn,delay=0){const t={fn,delay,cancelled:false,ran:false};timers.push(t);return t;},
     clearTimeout(t){if(t)t.cancelled=true;},
     setInterval(fn,delay){intervals.push({fn,delay});return intervals.length;},
-    fetch:async()=>({ok:true})
+    fetch:async(url,init)=>{
+      assert.match(url,/\/functions\/v1\/gamenfy-rpg-write$/);
+      assert.equal(init.headers.Authorization,'Bearer test-session');
+      const args=JSON.parse(init.body);
+      directWrites.push(args);
+      assert.equal(args.p_key,'rpg');
+      if(shouldConflict){
+        shouldConflict=false;
+        serverVersion++;
+        return {ok:false,status:409};
+      }
+      assert.equal(args.p_expected_version,serverVersion);
+      assert.equal(args.p_expected_generation,serverGeneration);
+      serverVersion++;
+      serverData=args.p_data;
+      return {ok:true,json:async()=>({restore_generation:serverGeneration,state_version:serverVersion,updated_at:new Date().toISOString()})};
+    }
   };
 
   const source=fs.readFileSync(path.join(__dirname,'..','sync.js'),'utf8');
@@ -128,7 +147,7 @@ function buildHarness({seed={},remoteData={},remoteUpdatedAt='2020-01-01T00:00:0
   }
 
   return {
-    window,localStorage,auth,writes,listeners,intervals,init,runTimers,
+    window,localStorage,auth,writes,directWrites,listeners,intervals,init,runTimers,
     realtime:()=>realtime,
     applied:()=>applied,
     pullCount:()=>pullCount,
@@ -219,6 +238,23 @@ function buildHarness({seed={},remoteData={},remoteUpdatedAt='2020-01-01T00:00:0
   }
 
   const source=fs.readFileSync(path.join(__dirname,'..','sync.js'),'utf8');
+  for(const [code,status,shouldUseFallback] of [['PGRST002',503,true],['42501',403,false]]){
+    const h=buildHarness({rpcFailure:{code,status},conflictOnce:shouldUseFallback});
+    h.init();
+    const value={workout:{'2026-01-03':true}};
+    h.localStorage.setItem('rpg_habitlog_v1',JSON.stringify(value));
+    h.auth.resolve();
+    await settle();
+    await h.runTimers();
+    if(shouldUseFallback){
+      assert.deepEqual(h.directWrites.map(call=>call.p_expected_version),[0,1],'conflicted fallback re-reads before retrying');
+      assert.deepEqual(h.directWrites.at(-1).p_data.rpg_habitlog_v1,value);
+      assert.equal(h.localStorage.getItem('__gamenfy_sync_dirty_v1:rpg'),null);
+    }else{
+      assert.equal(h.directWrites.length,0,'permission failures stay on the original authenticated path');
+      assert.ok(h.localStorage.getItem('__gamenfy_sync_dirty_v1:rpg'),'unacknowledged edits remain journaled');
+    }
+  }
   assert.match(source,/DIRTY_PREFIX = '__gamenfy_sync_dirty_v1:'/,'sync keeps the persistent dirty journal contract');
   assert.match(source,/remoteVersion < stateVersion/,'out-of-order same-generation realtime payloads are rejected by version');
   assert.match(source,/pullAndReconcile\(true, 'cas-conflict'\)/,'CAS conflicts fresh-pull before replay/retry');

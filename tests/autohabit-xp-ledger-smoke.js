@@ -140,6 +140,25 @@ function makeHarness({state={},habitlog={},xpLog=[],health={steps:12000,sleepMin
     assert.equal(h.autoState()['__xp_awarded_v1:walking:'+DAY],true,'manual completion receives ledger marker without a second award');
   }
 
+  // Extending an already-migrated account must preserve previously paid manual workouts.
+  {
+    const h = makeHarness({ state: { __xp_ledger_v1_migrated: true }, habitlog: { workout: { [DAY]: true } }, health: { workoutRecorded: true } });
+    await h.run();
+    assert.equal(h.xpCalls.length, 0);
+    assert.equal(h.autoState()['__xp_awarded_v1:workout:' + DAY], true);
+  }
+  {
+    const h = makeHarness({ health: { steps: 9999, sleepMinutes: 419, activeMinutes: 60, workoutRecorded: true } });
+    assert.equal(await h.run(), 1);
+    assert.equal(h.habitlog().workout[DAY], true);
+    assert.equal(await h.run(), 0);
+    assert.equal(h.xpCalls.length, 1);
+  }
+  {
+    const h = makeHarness({ health: { steps: 10000, sleepMinutes: 420, activeMinutes: 60 } });
+    assert.equal(await h.run(), 2);
+    assert.equal(h.habitlog().workout, undefined);
+  }
   assert.match(code,/__xp_ledger_v1_migrated/,'XP ledger migration is durable');
   assert.match(code,/completionXpEvidence/,'XP audit is checked before any repair award');
   assert.match(code,/saveJson\(AUTO_KEY, state\)/,'ledger state is persisted durably');

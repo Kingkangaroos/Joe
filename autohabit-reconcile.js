@@ -20,9 +20,10 @@
   var CLOUD_KEYS = ['health_fitbit', 'rpg'];
   var AUTO_HABITS = {
     walking: { field: 'steps', min: 10000, label: '10k stappen' },
-    sleep: { field: 'sleepMinutes', min: 420, label: '7 uur slaap' }
+    sleep: { field: 'sleepMinutes', min: 420, label: '7 uur slaap' },
+    workout: { field: 'workoutRecorded', min: 1, label: 'Fitbit-training' }
   };
-  var BASELINE_KEYS = [HABITLOG_KEY, AUTO_KEY, STREAK_KEY, CHARACTER_KEY, HABITS_KEY];
+  var BASELINE_KEYS = [HABITLOG_KEY, AUTO_KEY, STREAK_KEY, CHARACTER_KEY, HABITS_KEY, 'rpg_habit_reset_v1'];
   var inFlight = null;
   var callbacks = [];
   var lastFocusRun = 0;
@@ -145,14 +146,18 @@
   // New Fitbit additions are created only AFTER this migration, so they still
   // enter the retry-safe reward queue normally.
   function migrateXpLedger(state, habitlog) {
-    if (state[XP_MIGRATION_KEY] === true) return false;
-    Object.keys(AUTO_HABITS).forEach(function (habitId) {
+    // Existing manual workouts may have aged out of the XP log before Fitbit began tracking them.
+    var firstRun = state[XP_MIGRATION_KEY] !== true;
+    if (!firstRun && state.__workout_ledger_migrated === true) return false;
+    var keys = firstRun ? Object.keys(AUTO_HABITS) : ['workout'];
+    keys.forEach(function (habitId) {
       var days = habitlog[habitId] || {};
       Object.keys(days).forEach(function (date) {
         if (days[date] && validDay(date)) state[xpLedgerKey(habitId, date)] = true;
       });
     });
     state[XP_MIGRATION_KEY] = true;
+    state.__workout_ledger_migrated = true;
     return true;
   }
 
@@ -252,10 +257,18 @@
             .eq('key', 'rpg')
             .maybeSingle()
         ]);
-        if (cloudResults.some(function (result) { return !result || result.error; })) return 0;
-        rows = cloudResults.map(function (result) { return result.data; }).filter(Boolean);
-        healthRow = rows.find(function (row) { return row && row.key === 'health_fitbit'; });
-        rpgRow = rows.find(function (row) { return row && row.key === 'rpg'; });
+        if (cloudResults.some(function (result) { return !result || result.error; })) {
+          if (typeof window.gamenfyReadState !== 'function') return 0;
+          var direct = await window.gamenfyReadState(CLOUD_KEYS);
+          if (!direct || !direct.rpg || !direct.health_fitbit) return 0;
+          healthRow = direct.health_fitbit;
+          rpgRow = direct.rpg;
+        } else {
+          rows = cloudResults.map(function (result) { return result.data; }).filter(Boolean);
+          healthRow = rows.find(function (row) { return row && row.key === 'health_fitbit'; });
+          rpgRow = rows.find(function (row) { return row && row.key === 'rpg'; });
+        }
+        if (ownerId !== window.gamenfyUserId) return 0;
         byDate = healthRow && healthRow.data;
         remoteRpg = rpgRow && rpgRow.data;
         remoteMs = rpgRow && rpgRow.updated_at ? (Date.parse(rpgRow.updated_at) || 0) : 0;
@@ -270,6 +283,7 @@
         }
         return 0;
       }
+      if (ownerId !== window.gamenfyUserId) return 0;
       baselineRetryCount = 0;
 
       var today = localDay();
@@ -285,6 +299,7 @@
       var streak = loadJson(STREAK_KEY, { days: {} });
       streak.days = streak.days || {};
       var additions = [];
+      var resetDates = loadJson('rpg_habit_reset_v1', {});
       var rewardCandidates = {};
       var changedHabits = {};
       var stateChanged = migrateXpLedger(state, habitlog);
@@ -298,6 +313,7 @@
       dates.forEach(function (date) {
         var day = byDate[date] || {};
         Object.keys(AUTO_HABITS).forEach(function (habitId) {
+          if (resetDates[habitId] && date < resetDates[habitId]) return;
           var cfg = AUTO_HABITS[habitId];
           var stateKey = autoStateKey(habitId, date);
           var already = habitlogHas(habitlog, habitId, date);

@@ -35,7 +35,7 @@
   // unchecks one here in the Lab, record that choice so a later Fitbit
   // reconciliation cannot immediately fight him and re-check it.
   function markAutoOverride(key,date,suppressed){
-    if(key!=='walking'&&key!=='sleep')return;
+    if(key!=='walking'&&key!=='sleep'&&key!=='workout')return;
     if(typeof window.setAutoHabitManualOverride==='function'){
       window.setAutoHabitManualOverride(key,date,suppressed);
       return;
