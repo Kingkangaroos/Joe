@@ -69,6 +69,13 @@
     if (window.__cloudSyncRegistry[appKey]) return;
     window.__cloudSyncRegistry[appKey] = true;
 
+    // Home and the embedded mission park share the same localStorage. Only
+    // the host may load or publish the account snapshot.
+    if (appKey === 'rpg' && window.parent && window.parent !== window) {
+      try {
+        if (typeof window.parent.initCloudSync === 'function') return;
+      } catch (e) { /* Cross-origin host: sync independently. */ }
+    }
     const cloudKey = appKey;
     const dirtyKey = DIRTY_PREFIX + appKey;
     let supa = null;
@@ -83,6 +90,8 @@
     let reconcileInFlight = null;
     let pushing = false;
 
+    const LOG = 'rpg_habitlog_v1';
+    const originalAccount = localStorage.getItem('gamenfy_last_account_v1');
     const origSet = localStorage.setItem.bind(localStorage);
     const origRemove = localStorage.removeItem.bind(localStorage);
 
@@ -110,19 +119,43 @@
         else origSet(dirtyKey, JSON.stringify(journal));
       } catch (e) {}
     }
-    function markDirty(k, rawValue, removed) {
+    function readObject(raw) {
+      try { return JSON.parse(raw) || {}; } catch (e) { return {}; }
+    }
+
+    // Keep individual checks and explicit unchecks through a concurrent
+    // write. Replaying a whole stale log would discard the other device's days.
+    function recordDays(before, after, edits) {
+      for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+        const oldDays = before[key] || {};
+        const newDays = after[key] || {};
+        for (const date of new Set([...Object.keys(oldDays), ...Object.keys(newDays)])) {
+          if (!!oldDays[date] === !!newDays[date]) continue;
+          edits[JSON.stringify([key, date])] = !!newDays[date];
+        }
+      }
+      return edits;
+    }
+
+    function markDirty(k, rawValue, removed, previous) {
       if (!matches(k)) return;
       const j = loadDirty();
-      j.items[k] = { value: rawValue == null ? null : String(rawValue), removed: !!removed, ts: Date.now(), generation: restoreGeneration };
+      const prior = j.items[k];
+      const item = j.items[k] = { value: rawValue == null ? null : String(rawValue), removed: !!removed, ts: Date.now(), generation: restoreGeneration };
+      if (k === LOG && !removed && (previous != null || ready || originalAccount)) {
+        const edits = prior && dirtyGeneration(prior) === restoreGeneration ? prior.edits : null;
+        item.edits = recordDays(readObject(previous), readObject(rawValue), edits || {});
+      }
       saveDirty(j);
     }
     function dirtyEntry(k) {
       return (loadDirty().items || {})[k] || null;
     }
-    function clearDirtyThrough(cutoffMs) {
+    function clearDirtyThrough(cutoffMs, sent) {
       const j = loadDirty();
       let changed = false;
       Object.keys(j.items || {}).forEach((k) => {
+        if (sent && JSON.stringify(j.items[k]) !== JSON.stringify(sent[k])) return;
         if ((j.items[k].ts || 0) <= cutoffMs) { delete j.items[k]; changed = true; }
       });
       if (changed) saveDirty(j);
@@ -143,24 +176,83 @@
       if (changed) saveDirty(j);
     }
 
-    localStorage.setItem = function (k, v) {
-      origSet(k, v);
-      try {
-        if (!suppressSync && matches(k)) {
-          markDirty(k, v, false);
-          schedulePush();
-        }
-      } catch (e) {}
+    // Native Storage treats assignments to localStorage.setItem as data.
+    // Install on the prototype and pass sessionStorage through untouched.
+    const storageMethods = typeof Storage !== 'undefined' && localStorage instanceof Storage
+      ? Storage.prototype : localStorage;
+    const set = storageMethods.setItem;
+    const remove = storageMethods.removeItem;
+    storageMethods.setItem = function (k, v) {
+      if (this !== localStorage || suppressSync || !matches(k)) return set.call(this, k, v);
+      const previous = localStorage.getItem(k);
+      set.call(this, k, v);
+      if (previous === String(v)) return;
+      if (k === 'rpg_habits_v1' && previous && ready && !dirtyEntry(LOG)) {
+        // A replay of unchanged derived scores must not start a new write cycle.
+        const old = readObject(previous);
+        const next = readObject(v);
+        if (Object.keys(old).length === Object.keys(next).length && Object.keys(next).every(key =>
+          old[key] && Object.keys(next[key] || {}).every(field => next[key][field] === old[key][field]))) return;
+      }
+      // Default skill definitions and decayed scores are derived at startup.
+      if (!ready && (k === 'rpg_habits_v1' || (k === 'rpg_character_v1' && !previous))) return;
+      markDirty(k, v, false, previous);
+      schedulePush();
     };
-    localStorage.removeItem = function (k) {
-      origRemove(k);
-      try {
-        if (!suppressSync && matches(k)) {
-          markDirty(k, null, true);
-          schedulePush();
-        }
-      } catch (e) {}
+    storageMethods.removeItem = function (k) {
+      remove.call(this, k);
+      if (this === localStorage && !suppressSync && matches(k)) {
+        markDirty(k, null, true);
+        schedulePush();
+      }
     };
+
+    function protectMissionDays(remote, remoteMs, generation, initial) {
+      if (appKey !== 'rpg' || !matches(LOG)) return;
+      const journal = loadDirty();
+      const entry = journal.items[LOG];
+      if (entry && dirtyGeneration(entry) !== generation) return;
+      const log = JSON.parse(JSON.stringify(remote[LOG] || {}));
+      const local = readObject(localStorage.getItem(LOG));
+      const edits = (entry && entry.edits) || {};
+      // A device used offline during the outage can still have months of
+      // confirmed checks missing entirely from the September cloud snapshot.
+      const rescueKey = '__gamenfy_mission_recovery_20261214';
+      if (initial && generation === 0 && originalAccount && originalAccount === window.gamenfyUserId &&
+          !localStorage.getItem(rescueKey)) {
+        const inGap = date => date >= '2026-09-10' && date <= '2026-12-13';
+        const reset = remote.rpg_habit_reset_v1 || {};
+        const manual = remote.rpg_autohabit_v1 || {};
+        const saved = { log: local, habits: readObject(localStorage.getItem('rpg_habits_v1')), at: Date.now() };
+        try { origSet(rescueKey, JSON.stringify(saved)); } catch (e) { throw new Error('Lokale missieback-up mislukt'); }
+        for (const [key, days] of Object.entries(local)) {
+          if (Object.keys(log[key] || {}).some(inGap)) continue;
+          if (key in Object.prototype) continue;
+          const dates = Object.keys(days || {}).filter(date => inGap(date) && days[date] &&
+            (!reset[key] || date >= reset[key]) && manual[key + ':' + date] !== 'manual-off');
+          for (const date of dates) {
+            const id = JSON.stringify([key, date]);
+            if (!(id in edits)) edits[id] = true;
+          }
+        }
+      }
+      if (!Object.keys(edits).length) return;
+      for (const [id, checked] of Object.entries(edits)) {
+        const [key, date] = JSON.parse(id);
+        if (!/^[a-z0-9_]+$/i.test(key) || key in Object.prototype || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+        if (checked) {
+          log[key] = log[key] || {};
+          log[key][date] = true;
+        } else if (log[key]) delete log[key][date];
+      }
+      const value = JSON.stringify(log);
+      if (value === JSON.stringify(remote[LOG])) {
+        delete journal.items[LOG];
+      } else {
+        journal.items[LOG] = { value, removed: false, edits, generation, ts: Math.max(Date.now(), remoteMs + 1) };
+      }
+      saveDirty(journal);
+    }
 
     function listAllKeys() {
       const out = [];
@@ -172,7 +264,7 @@
     }
     function collect() {
       const out = {};
-      for (const k of listAllKeys()) {
+      for (const k of listAllKeys().sort()) {
         const v = localStorage.getItem(k);
         if (v == null) continue;
         try { out[k] = JSON.parse(v); } catch (e) { out[k] = v; }
@@ -305,7 +397,8 @@
         highWaterMs = Math.max(highWaterMs, remoteMs);
       }
 
-      const incoming = JSON.stringify(remote);
+      protectMissionDays(remote, remoteMs, remoteGeneration, source === 'initial');
+      const incoming = JSON.stringify(Object.fromEntries(Object.keys(remote).sort().map(key => [key, remote[key]])));
       const hasDirty = Object.keys(loadDirty().items || {}).length > 0;
       if (incoming === lastSyncedJson && !hasDirty) {
         return { found: true, ignored: false, replayed: false, remote, remoteMs, remoteGeneration, remoteVersion };
@@ -355,7 +448,7 @@
       const hasDirty = Object.keys(dirty.items || {}).length > 0;
       if (json === lastSyncedJson && !hasDirty && !forcePush) return;
 
-      const cutoff = Date.now();
+      const cutoff = Math.max(Date.now(), Number(dirty.items[LOG]?.ts) || 0);
       const expectedGeneration = restoreGeneration;
       const expectedVersion = stateVersion;
       pushing = true;
@@ -418,7 +511,7 @@
           highWaterMs = Math.max(highWaterMs, ackMs);
         }
 
-        clearDirtyThrough(cutoff);
+        clearDirtyThrough(cutoff, dirty.items);
         forcePush = false;
         if (Object.keys(loadDirty().items || {}).length) schedulePush();
       } catch (e) {} finally { pushing = false; }
@@ -492,6 +585,7 @@
           event: '*', schema: 'public', table: 'user_app_state', filter: 'key=eq.' + cloudKey,
         }, (payload) => {
           if (!payload.new || !payload.new.data) return;
+          if (payload.new.user_id && payload.new.user_id !== window.gamenfyUserId) return;
           const result = reconcileRemoteRow(payload.new, true, 'realtime');
           if (!result || result.ignored) return;
           if (result.replayed || Object.keys(loadDirty().items || {}).length) schedulePush();

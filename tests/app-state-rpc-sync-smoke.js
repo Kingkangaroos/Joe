@@ -19,7 +19,7 @@ has('p_expected_generation: expectedGeneration');
 has('p_expected_version: expectedVersion');
 has('ackVersion !== expectedVersion + 1','RPC acknowledgement must advance exactly one CAS version');
 has('newerAlreadyKnown','late ACK must not roll local watermark behind newer realtime state');
-has('clearDirtyThrough(cutoff);','only pre-call dirty entries may clear after ACK');
+has('clearDirtyThrough(cutoff, dirty.items);','only pre-call dirty entries may clear after ACK');
 has('isCasConflict(error)');
 has("pullAndReconcile(true, 'cas-conflict')");
 has("fetch(SUPABASE_URL + '/rest/v1/rpc/gamenfy_write_app_state'");

@@ -20,8 +20,10 @@ class Storage{
 function deferred(){let resolve,reject;const promise=new Promise((res,rej)=>{resolve=res;reject=rej;});return {promise,resolve,reject};}
 async function settle(turns=12){for(let i=0;i<turns;i++)await Promise.resolve();}
 
-function buildHarness({seed={},remoteData={},remoteUpdatedAt='2020-01-01T00:00:00.000Z',conflictOnce=false,conflictRemoteData=null,rpcFailure=null}={}){
-  const localStorage=new Storage(seed);
+function buildHarness({seed={},remoteData={},remoteUpdatedAt='2020-01-01T00:00:00.000Z',conflictOnce=false,conflictRemoteData=null,rpcFailure=null,native=false}={}){
+  class NativeStorage extends Storage {}
+  const localStorage=native?new NativeStorage(seed):new Storage(seed);
+  if(native) Object.preventExtensions(localStorage);
   const auth=deferred();
   const timers=[];
   const intervals=[];
@@ -107,7 +109,7 @@ function buildHarness({seed={},remoteData={},remoteUpdatedAt='2020-01-01T00:00:0
   };
   const document={hidden:false,addEventListener(type,fn){listeners['document:'+type]=fn;}};
   const sandbox={
-    window,document,localStorage,
+    window,document,localStorage,Storage:native?NativeStorage:undefined,
     console,Date,Math,JSON,Object,String,Array,Promise,
     setTimeout(fn,delay=0){const t={fn,delay,cancelled:false,ran:false};timers.push(t);return t;},
     clearTimeout(t){if(t)t.cancelled=true;},
@@ -235,6 +237,40 @@ function buildHarness({seed={},remoteData={},remoteUpdatedAt='2020-01-01T00:00:0
     assert.deepEqual(h.writes.at(-1).data.rpg_habitlog_v1,localValue,'retry preserves the newer local dirty value');
     assert.equal(h.serverVersion(),2,'competing writer and retry advance the server version monotonically');
     assert.equal(h.localStorage.getItem('__gamenfy_sync_dirty_v1:rpg'),null,'dirty journal clears only after retry acknowledgement');
+  }
+
+  // The actual Web Storage object does not support replacing methods
+  // with instance properties. A later cloud reply must preserve both edits.
+  {
+    const key='rpg_habitlog_v1';
+    const old={sleep:{'2026-09-02':true}};
+    const h=buildHarness({native:true,seed:{gamenfy_last_account_v1:'user-test',
+      [key]:JSON.stringify({...old,walking:{'2026-12-10':true}})},remoteData:{[key]:old}});
+    h.init();
+    h.auth.resolve();
+    await settle();
+    await h.runTimers();
+    assert.equal(h.writes.at(-1).data[key].walking['2026-12-10'],true);
+    const local=JSON.parse(h.localStorage.getItem(key));
+    local.workout={'2026-12-14':true};
+    delete local.sleep['2026-09-02'];
+    h.localStorage.setItem(key,JSON.stringify(local));
+    const competing={...old,walking:local.walking,nutrition:{'2026-12-14':true}};
+    h.realtime()({new:{data:{[key]:competing},state_version:2,restore_generation:0,
+      updated_at:new Date(Date.now()+5000).toISOString()}});
+    const result=JSON.parse(h.localStorage.getItem(key));
+    assert.equal(result.workout['2026-12-14'],true);
+    assert.equal(result.nutrition['2026-12-14'],true);
+    assert.equal(result.sleep['2026-09-02'],undefined);
+    assert.ok(h.localStorage.getItem('__gamenfy_mission_recovery_20261214'));
+  }
+  {
+    const h=buildHarness();
+    h.window.parent={initCloudSync(){}};
+    h.init();
+    h.auth.resolve();
+    await settle();
+    assert.equal(h.pullCount(),0,'embedded mission park delegates sync to Home');
   }
 
   const source=fs.readFileSync(path.join(__dirname,'..','sync.js'),'utf8');
