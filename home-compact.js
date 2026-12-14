@@ -2,6 +2,11 @@
 const page=document.querySelector('.page'),q=s=>document.querySelector(s),mk=(t,c)=>Object.assign(document.createElement(t),{className:c||''});
 if(!page)return;
 const sw=mk('nav','homeSwitch');sw.setAttribute('aria-label','Homeweergave');sw.innerHTML='<img src="img/icons/gamenfy-home-180.png" alt="Gamenfy"><button>Nieuwe Home</button><button>Oude Home</button>';page.prepend(sw);const themeTag=mk('small','hnThemeTag');themeTag.setAttribute('data-gamenfy-theme-name','');themeTag.textContent=window.GamenfyTheme?window.GamenfyTheme.label(window.GamenfyTheme.current()):'';sw.append(themeTag);
+const settingsLink=mk('a','homeSettings');
+settingsLink.href='settings.html';
+settingsLink.textContent='⚙ Instellingen';
+sw.append(settingsLink);
+
 const home=mk('section','hn');home.innerHTML='<article><small>DAGPLANNING</small><h2>Agenda</h2><div><button data-prev aria-label="Vorige dag">‹</button> <b data-day></b> <button data-next aria-label="Volgende dag">›</button></div><div class="hnScroll" tabindex="0"></div><button data-plan>＋ Inplannen</button></article><article class="hnScore" role="button" tabindex="0" aria-label="Open Daily Missions Companions"><img alt="Joey met kroon"><div class="hnScoreCopy"><small>JOUW DAGELIJKSE CREW</small><h2>Jouw companions</h2><p>Daily level <strong>—</strong>/10</p><span>Open alle Daily Missions →</span></div></article><article class="hnGrat"><small>WOORDEN VAN JOU</small><h2>Dankbaar voor</h2></article>';
 q('.greeting').after(home);const more=mk('button','hnBtn');more.textContent='Meer op Home ▾';home.after(more);more.onclick=()=>{let on=document.body.classList.toggle('hmore');more.textContent=on?'Minder tonen ▴':'Meer op Home ▾'};
 const close=mk('button','hnClose');close.textContent='‹ Terug naar Home';page.append(close);

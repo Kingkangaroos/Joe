@@ -9,3 +9,16 @@ body.hmissions{overflow:hidden!important}.hnew.hmissions #dailyMissions2Wrap{pos
 .hnew.hmissions #dailyMissions2Frame{display:block;width:100%;max-height:none!important;touch-action:pan-y}.hmissions .hnClose{top:0;left:0;width:100%;height:calc(58px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 18px 0;border:0;border-bottom:1px solid var(--line,#ddd);background:var(--card,#fff);color:var(--ink,#222);text-align:left;font:700 13px system-ui;touch-action:manipulation}
 @media(max-width:430px){.hnew .hn .hnScore{padding:12px;grid-template-columns:130px minmax(0,1fr);gap:9px;min-height:164px}.hn .hnScore img{height:145px}.hnScoreCopy h2{font-size:21px}.hnScoreCopy small{font-size:8px}.hnScoreCopy span{font-size:10px}}
 .hn .hnScore strong{position:static;bottom:auto;right:auto;font-size:23px;border-radius:0}
+
+.homeSwitch{flex-wrap:wrap}
+.homeSwitch .homeSettings{
+  display:inline-flex;align-items:center;justify-content:center;min-height:44px;
+  margin-left:auto;padding:0 10px;border-radius:12px;background:var(--soft,#f5ecea);
+  color:var(--ink,#602631);font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap;
+}
+.homeSwitch .homeSettings:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(max-width:540px){
+  .homeSwitch .hnThemeTag{display:none}
+  .homeSwitch button,.homeSwitch .homeSettings{padding-inline:7px}
+}
+@media(max-width:370px){.homeSwitch img{display:none}}
