@@ -13,7 +13,7 @@
     $('status').textContent=text;
   }
   function busy(value) {
-    for (const id of ['choose','device','retry','file','apply']) $(id).disabled=value;
+    for (const id of ['choose','device','retry','file','apply','fitbit','connect']) $(id).disabled=value;
     for (const check of $('list').querySelectorAll('input')) check.disabled=value;
   }
   function reset() {
@@ -95,11 +95,18 @@
         options.body=JSON.stringify(args);
       }
       const res=await fetch(base+'/functions/v1/'+path,options);
+      if (path.startsWith('fitbit-sync?')) {
+        if (res.status===401) throw Error('owner');
+        if (res.status===409 && (await res.json()).error==='needs_reauth') throw Error('reauth');
+      }
       if (res.status===409) throw Error('conflict');
       if (!res.ok) throw Error('cloud');
       return res.json();
     }
     return {
+      async history(){ return request('fitbit-sync?client_history=1',{}); },
+      async reauth(){ return request('fitbit-sync?client_reauth=1',{}); },
+      async status(){ return request('fitbit-sync?client_status=1'); },
       async read(){ return (await request('gamenfy-state-read?keys=rpg')).rows?.rpg; },
       async write(args){ return request('gamenfy-rpg-write',args); }
     };
@@ -110,7 +117,7 @@
     reset();
     busy(true);
     $('device').hidden=source.device===true;
-    $('source').textContent=source.device?'Op dit apparaat':'Gekozen bestand';
+    $('source').textContent=source.device?'Op dit apparaat':source.fitbit?'Via Fitbit':'Gekozen bestand';
     const n=R.count(source.log);
     try {
       if (!n) {
@@ -129,7 +136,7 @@
       message(describe(n)+' gevonden','Bezig met vergelijken met je account…');
       const api=await apiFor(source.owner);
       const row=await api.read();
-      $('save').hidden=false;
+      $('save').hidden=!!source.fitbit;
       const delta=R.missing(source.log,row);
       const additions=R.count(delta);
       if (!additions) {
@@ -153,7 +160,7 @@
         $('save').hidden=true;
       } else {
         message(describe(n)+' gevonden',problem[e.message]||'Je account is nu niet bereikbaar. Bewaar je vinkjes of probeer opnieuw.');
-        $('save').hidden=false;
+        $('save').hidden=!!source.fitbit;
         if (!source.device || e.message==='baseline') list(source.log,false);
       }
     } finally { busy(false); }
@@ -220,5 +227,90 @@
   };
   $('retry').onclick=()=>compare(current);
   $('device').onclick=device;
-  device();
+  // Only a status check runs on load. The historical health request requires
+  // a tap, is limited to the incident and never receives raw measurements.
+  let awaitingConsent=false,checkingConnection=false;
+  async function fitbitApi() {
+    if (!original) throw Error('login');
+    const owner=B.createManifest(await B.fingerprintUserId(original));
+    return {owner,api:await apiFor(owner)};
+  }
+  function showConnection(needed) {
+    $('connect').hidden=!needed;
+    $('fitbit').hidden=needed;
+    $('fitNote').textContent=needed?
+      'Geef Google opnieuw toestemming om je eerdere metingen te kunnen controleren. Kom daarna terug naar deze pagina.':'';
+  }
+  async function status() {
+    if (checkingConnection || !original || $('fitbit').disabled) return;
+    checkingConnection=true;
+    try {
+      const {api}=await fitbitApi();
+      const state=await api.status();
+      if (!state?.ok || $('fitbit').disabled) return;
+      showConnection(state.needsReauth);
+      if (awaitingConsent && state.connected && !state.needsReauth) {
+        awaitingConsent=false;
+        await checkFitbit();
+      }
+    } catch (e) {
+      if (e.message==='owner') $('health').hidden=true;
+    } finally { checkingConnection=false; }
+  }
+  async function checkFitbit() {
+    busy(true);
+    $('fitNote').textContent='Gamenfy controleert je metingen. Dit kan even duren…';
+    try {
+      const {owner,api}=await fitbitApi();
+      const result=await api.history();
+      if (!result?.ok || !result.log) throw Error('source');
+      const log={};
+      R.eachDay(result.log,(key,day)=>{
+        if (['sleep','walking','workout'].includes(key)) (log[key] ||= {})[day]=true;
+      });
+      const partial=(result.partial||[]).filter(k=>['sleep','walking','workout'].includes(k));
+      $('fitNote').textContent=partial.length?
+        'Een deel van de metingen ontbreekt voor '+partial.map(k=>R.names[k]).join(', ')+'. Probeer het later nog eens.':'Meting gecontroleerd voor de hele periode.';
+      if (!R.count(log)) {
+        if (!partial.length) $('fitNote').textContent='Fitbit heeft geen dagen gevonden die aan de voorwaarden voldoen.';
+        return;
+      }
+      await compare({owner,linked:true,log,fitbit:true});
+      if (partial.length) $('status').textContent+=' Sommige metingen ontbreken. Kijk hieronder bij Fitbit.';
+      $('source').scrollIntoView?.({block:'start'});
+    } catch (e) {
+      if (e.message==='reauth') showConnection(true);
+      else $('fitNote').textContent=fitProblem(e);
+    } finally { busy(false); if (active) updateButton(); }
+  }
+  function fitProblem(e) {
+    if (e.message==='login') return 'Open de pagina via Settings in de Gamenfy-app waarin je bent ingelogd.';
+    if (e.message==='owner' || e.message==='mismatch') return 'Er is geen Fitbit-koppeling voor dit account.';
+    return 'Fitbit kon niet worden gecontroleerd. Je gegevens zijn behouden. Probeer het later opnieuw.';
+  }
+  $('connect').onclick=async()=>{
+    busy(true);
+    const popup=window.open('about:blank','_blank');
+    try {
+      const {api}=await fitbitApi();
+      const reply=await api.reauth();
+      const url=new URL(reply.url);
+      if (!reply.ok || url.origin!==base || url.pathname!=='/functions/v1/fitbit-sync' ||
+          url.searchParams.get('auth')!=='1' || !url.searchParams.get('ticket')) throw Error('link');
+      awaitingConsent=true;
+      $('fitNote').textContent='Rond de koppeling af bij Google en kom hier terug. Je kunt dan je oude vinkjes controleren.';
+      $('fitbit').hidden=false;
+      if (popup) {
+        popup.opener=null;
+        popup.location.replace(url.href);
+      } else window.location.assign(url.href);
+    } catch (e) {
+      popup?.close();
+      $('fitNote').textContent=fitProblem(e);
+    } finally { busy(false); if (active) updateButton(); }
+  };
+  $('fitbit').onclick=checkFitbit;
+  window.addEventListener('focus',()=>{ if (awaitingConsent) status(); });
+  document.addEventListener('visibilitychange',()=>{ if (!document.hidden && awaitingConsent) status(); });
+  device().then(status);
 })();
