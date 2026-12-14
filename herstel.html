@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111c29">
+  <meta name="referrer" content="no-referrer">
+  <title>Missies herstellen · Gamenfy</title>
+  <link rel="icon" href="./img/icons/gamenfy-home-192.png">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#111c29;color:#f9f8ef;font:16px/1.5 system-ui,sans-serif}
+    main{max-width:560px;margin:auto;padding:max(30px,env(safe-area-inset-top)) 18px max(34px,env(safe-area-inset-bottom))}
+    header{display:flex;align-items:center;gap:12px;margin-bottom:26px;font-size:13px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}
+    header img{border-radius:13px}
+    h1,h2,p{margin:0} h1{font-size:clamp(29px,7vw,37px);letter-spacing:-.04em;line-height:1.13}
+    h2{font-size:19px;line-height:1.35;letter-spacing:-.025em}
+    p{margin:9px 0 0;color:#c6d1de} .period{color:#f3cd81;font-weight:650;font-size:14px}
+    section{margin-top:19px;background:#1a293a;border:1px solid #33475b;border-radius:20px;padding:20px}
+    .kicker{color:#93e5c4;font-size:12px;font-weight:750;letter-spacing:.1em;text-transform:uppercase;margin-bottom:7px}
+    button,.button{font:inherit;font-weight:700;line-height:1.2;font-size:15px;display:block;width:100%;margin-top:13px;padding:14px 12px;min-height:48px;color:inherit;background:#25394f;border:1px solid #486077;border-radius:13px;text-decoration:none;text-align:center;cursor:pointer}
+    :focus-visible{outline:3px solid #ffd480;outline-offset:3px}
+    .primary{background:#9befcf;border-color:#9befcf;color:#102825}
+    button:disabled{opacity:.55;cursor:default}
+    summary{padding:12px 0;cursor:pointer;font-weight:650}
+    details{border-top:1px solid #374b5f;margin-top:8px}
+    details p,.small{font-size:14px;margin:6px 0 0}
+    label.day{display:flex;gap:10px;align-items:center;min-height:44px}
+    input[type=checkbox]{width:21px;height:21px;accent-color:#9befcf}
+    #list{max-height:42vh;overflow:auto}
+    #home{margin-top:24px;color:#c1e3ff;display:block;text-align:center;padding:11px}
+    #status{min-height:2em} [hidden]{display:none!important}
+  </style>
+  <script defer src="./backup-owner-binding.js?v=1"></script>
+  <script defer src="./backup-restore-validator.js?v=1"></script>
+  <script defer src="./mission-recovery.js?v=1"></script>
+  <script defer src="./mission-recovery-ui.js?v=1"></script>
+</head>
+<body>
+  <main>
+    <header><img src="./img/icons/gamenfy-home-192.png" alt="" width="42" height="42">Gamenfy</header>
+    <h1>Missies herstellen</h1>
+    <p class="period">10 september t/m 13 december 2026</p>
+    <p>Hier kun je oude vinkjes vergelijken met je account. De gewone synchronisatie staat op deze pagina uit.</p>
+    <section>
+      <div class="kicker" id="source">Op dit apparaat</div>
+      <div role="status" aria-live="polite">
+        <h2 id="headline">Lokale kopie controleren…</h2>
+        <p id="status">Je gegevens blijven bewaard.</p>
+      </div>
+      <div id="list"></div>
+      <div id="review" hidden>
+        <p class="small">Klap een missie open om datums aan of uit te zetten. Je huidige vinkjes en XP blijven staan. Gamenfy berekent je levels opnieuw zodra je Home opent.</p>
+        <button id="apply" type="button" class="primary">Vinkjes toevoegen</button>
+      </div>
+      <button id="retry" type="button" hidden>Opnieuw vergelijken</button>
+      <button id="save" type="button" hidden>Bewaar alleen deze missievinkjes</button>
+    </section>
+    <section>
+      <h2>Andere kopie controleren</h2>
+      <p class="small">Open deze pagina in de browser waarin je Gamenfy eerder gebruikte. Of kies een eerder opgeslagen Gamenfy-bestand. Het bestand wordt alleen op dit apparaat gelezen.</p>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+      <button id="choose" type="button">Kies een back-up</button>
+      <button id="device" type="button" hidden>Terug naar dit apparaat</button>
+    </section>
+    <a id="home" href="./index.html" hidden>Terug naar Gamenfy</a>
+    <noscript>Schakel JavaScript in om je missies op dit apparaat te controleren.</noscript>
+  </main>
+</body>
+</html>
