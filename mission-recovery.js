@@ -54,6 +54,7 @@
   function blocked(state,key,date,decisions) {
     const id=key+':'+date, reset=state[RESET]?.[key];
     return state[AUTO]?.[id]==='manual-off' || (reset && date<reset) ||
+      (state[AUTO]?.__retrospective_v2_migrated===true && state[AUTO]?.[id]===true && !state[LOG]?.[key]?.[date]) ||
       state[LOG]?.[key]?.[date]===false || decisions[id]===false;
   }
   // Only booleans for public missions leave this function. Ignore cached levels,

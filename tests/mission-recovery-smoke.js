@@ -39,6 +39,9 @@ const base={restore_generation:'0',state_version:'18',data:{
 }};
 const delta=R.missing(log,base);
 assert.deepEqual(copy(delta),{good_deed:{[date]:true}});
+const migrated=copy(base);
+migrated.data.rpg_autohabit_v1={__retrospective_v2_migrated:true,['walking:'+other]:true};
+assert.equal(R.count(R.missing({walking:{[other]:true}},migrated)),0,'cleared automatic completion stays cleared');
 for (const bad of [null,{}, {...base,restore_generation:1},{...base,state_version:null},{...base,data:{}}]) {
   assert.throws(()=>R.missing(log,bad),/baseline/);
 }
@@ -60,7 +63,11 @@ async function verifyUI(){
     addEventListener(name,fn){this[name]=fn;}
   }
   const dom=Object.fromEntries([...source('herstel.html').matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new Node()]));
-  const document={getElementById:id=>dom[id],createElement:()=>new Node()};
+  const document={getElementById:id=>dom[id],createElement:()=>new Node(),addEventListener(){}};
+  const listeners={};
+  env.window.addEventListener=(name,fn)=>{listeners[name]=fn;};
+  let historyRequests=0, needsReauth=true, opened=false;
+  env.window.open=()=>({location:{replace(url){opened=new URL(url).searchParams.get('auth')==='1';}}});
   let user='owner',server=copy(base),writeCount=0,readCount=0;
   const localStorage={getItem:k=>k==='gamenfy_last_account_v1'?'owner':read(k)};
   const auth={getSession:async()=>({data:{session:{access_token:'test'}}}),getUser:async()=>({data:{user:{id:user}}})};
@@ -68,7 +75,20 @@ async function verifyUI(){
   env.window.localStorage=localStorage;
   const canWrite=async(url,{method,body,headers})=>{
     assert.equal(headers.Authorization,'Bearer test');
-    assert(url.startsWith('https://ttxjsoahmtennnufgeqx.supabase.co/functions/v1/gamenfy-'));
+    const domain='https://ttxjsoahmtennnufgeqx.supabase.co/functions/v1/';
+    if (url.startsWith(domain+'fitbit-sync?')) {
+      const flags=new URL(url).searchParams;
+      if (flags.has('client_status')) return {ok:true,json:async()=>({ok:true,connected:!needsReauth,needsReauth})};
+      assert.equal(method,'POST');
+      if (flags.has('client_reauth')) return {ok:true,json:async()=>({ok:true,url:domain+'fitbit-sync?auth=1&ticket=local-test'})};
+      assert(flags.has('client_history'));
+      historyRequests++;
+      if (needsReauth) return {status:409,ok:false,json:async()=>({error:'needs_reauth'})};
+      return {ok:true,json:async()=>({ok:true,partial:['workout'],log:{
+        sleep:{[date]:true,[other]:true},walking:{[date]:true,[current]:true},teeth:{[date]:true}
+      }})};
+    }
+    assert(url.startsWith(domain+'gamenfy-'));
     if (method==='POST') {
       writeCount++;
       const args=JSON.parse(body);
@@ -107,6 +127,19 @@ async function verifyUI(){
   assert.equal(dom.review.hidden,true);
   assert.match(dom.status.textContent,/niet overeen/);
   assert.equal(writeCount,1);
+  assert.equal(historyRequests,0,'no historical measurement request without a tap');
+  await dom.fitbit.onclick();
+  assert.equal(dom.connect.hidden,false);
+  await dom.connect.onclick();
+  assert(opened);
+  needsReauth=false;
+  listeners.focus();
+  for(let i=0;i<80&&dom.review.hidden;i++)await new Promise(r=>setTimeout(r,5));
+  assert.equal(dom.source.textContent,'Via Fitbit');
+  assert.match(dom.fitNote.textContent,/Workout/);
+  assert.deepEqual(dom.list.querySelectorAll('input:checked').map(i=>[i.name,i.value]),[['walking',date]]);
+  assert.equal(dom.save.hidden,true);
+  assert.equal(writeCount,1,'connection and Fitbit lookup only prepare a preview');
 }
 (async()=>{
   let writes=0;
