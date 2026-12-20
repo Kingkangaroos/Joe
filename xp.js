@@ -89,6 +89,7 @@
     },
     budgeting: {
       xp:0, parentSkill:'money', icon:'📋', label:'Budgeting', active:true, isHabit:true,
+      habitDesc:'Bekijk je budget eens per 3 dagen. Na elke 3 volledige dagen zonder vinkje verlies je één level.',
       quickLog:[
         {label:'Monthly budget updated',    xp:25},
         {label:'Expenses categorized',      xp:15},
@@ -317,8 +318,8 @@
     household: {
       benefits:[{d:1,t:'less visual noise = easier focus'},{d:7,t:'lower baseline stress at home (cortisol research)'},{d:30,t:'tidying turns automatic — costs no willpower'}],
       xp:0, parentSkill:'lifestyle', icon:'🧹', label:'Household', active:true, isHabit:true,
-      why:'Visual clutter competes for your attention and is linked to higher cortisol and more procrastination. A daily reset keeps your space — and your head — clear. You think where you live.',
-      habitDesc:'One tidy/clean session — dishes, reset a room, laundry. Any real effort counts. +1 point. Drops -1 per missed day.',
+      why:'Visual clutter competes for your attention and is linked to higher cortisol and more procrastination. A regular reset keeps your space — and your head — clear. You think where you live.',
+      habitDesc:'Ruim iets op of maak iets schoon. Je kunt één dag overslaan. Elke 2 volledige dagen zonder vinkje kosten één level.',
     },
 
     // ══ MIND — skills ═════════════════════════════════════════════════
@@ -626,7 +627,7 @@
     workout: {
       xp:0, parentSkill:'body', icon:'🏋️', label:'Workout + Mobility', active:true, isHabit:true,
       why:'Thuis sterker en soepeler worden, met een haalbaar ritme naast tennis.',
-      habitDesc:'Een workout of mobility-sessie thuis telt als Daily Mission. Ma/wo/vr: calisthenics (kort beginnen, maximaal 20 minuten) en korte mobility. Andere dagen: rustige mobility. Open op Home je routine met week 1–4 en optioneel dumbbellroeien. Het habit-level meet regelmaat, niet trainingszwaarte.',
+      habitDesc:'Een workout of mobility-sessie telt. Kies 3 dagen per week, van maandag tot en met zondag. Bij minder dan 3 sportdagen verlies je na die week één level.',
       benefits:[],
     },
     cold_shower: {
@@ -801,6 +802,62 @@
     return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
   }
 
+  const flexibleMissions = new Set(['budgeting', 'household', 'workout']);
+
+  // Replay local calendar labels as whole days, independent of DST.
+  // Rest days never create synthetic checks, XP or consecutive-day streaks.
+  function flexibleProgress(key, entries, today) {
+    let reset;
+    try { reset = (JSON.parse(localStorage.getItem('rpg_habit_reset_v1')) || {})[key]; } catch {}
+    const dates = Object.keys(entries || {}).filter(d =>
+      entries[d] && d <= today && (!reset || d >= reset) && /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d))
+    ).sort();
+    const day = d => Date.parse(d) / 86400000;
+    const week = n => Math.floor((n + 3) / 7); // Epoch was Thursday. Weeks start Monday.
+    const interval = key === 'budgeting' ? 3 : key === 'household' ? 2 : null;
+    let last = null, score = 0, streak = 0, missed = 0, weekCount = 0;
+    function settle(until) {
+      if (last === null) return;
+      let loss;
+      if (interval) {
+        loss = Math.floor(Math.max(0, until - last - 1) / interval);
+      } else {
+        const elapsed = week(until) - week(last);
+        if (!elapsed) return;
+        // Settle the prior active week once, then any fully empty weeks.
+        loss = (weekCount < 3 ? 1 : 0) + elapsed - 1;
+        weekCount = 0;
+      }
+      missed += loss;
+      score = Math.max(0, score - loss);
+    }
+    for (const date of dates) {
+      const current = day(date);
+      settle(current);
+      score = Math.min(10, score + 1);
+      streak = last !== null && current - last === 1 ? streak + 1 : 1;
+      last = current;
+      if (!interval) weekCount++;
+    }
+    const now = day(today);
+    settle(now);
+    if (last !== null && now - last > 1) streak = 0;
+    const rest = interval && last !== null && now > last && now - last < interval;
+    return {score, streak, lastChecked: dates[dates.length - 1] || null, missed, weekCount, rest};
+  }
+
+  window.getMissionProgress = function (key, today = todayStr()) {
+    if (!flexibleMissions.has(key)) return null;
+    let log;
+    try { log = JSON.parse(localStorage.getItem('rpg_habitlog_v1')) || {}; } catch { return null; }
+    return flexibleProgress(key, log[key], today);
+  };
+
+  function flexibleState(prev, progress, today) {
+    const {score, streak, lastChecked} = progress;
+    return {...prev, score, streak, lastChecked, decayedThrough: today};
+  }
+
   function applyHabitDecay(habits) {
     // v9.15 FIX: decay is −1 per gemiste dag, maar de oude versie trok elke
     // run het TOTALE aantal gemiste dagen af van de al-verlaagde score
@@ -808,8 +865,8 @@
     // decayedThrough onthoudt tot welke dag al is afgeschreven.
     const today = todayStr();
     let changed = false;
-    for (const h of Object.values(habits)) {
-      if (!h.lastChecked) continue;
+    for (const [key, h] of Object.entries(habits)) {
+      if (flexibleMissions.has(key) || !h.lastChecked) continue;
       const totalMissed = Math.max(0, Math.floor((new Date(today) - new Date(h.lastChecked)) / 86400000) - 1);
       if (totalMissed === 0) continue;
       const already = h.decayedThrough
@@ -842,7 +899,7 @@
     let changed = false;
     for (const key in log) {
       const h = habits[key];
-      if (!h || !log[key]) continue;
+      if (flexibleMissions.has(key) || !h || !log[key]) continue;
       const dates = Object.keys(log[key]).filter(function (d) { return log[key][d]; }).sort();
       if (!dates.length) continue;
       const last = dates[dates.length - 1];
@@ -897,7 +954,19 @@
     } catch (e) { return []; }
   };
 
-  window.getHabits   = function () { return applyHabitDecay(reconcileHabitsFromLog(loadHabits())); };
+  window.getHabits = function () {
+    const habits = applyHabitDecay(reconcileHabitsFromLog(loadHabits()));
+    // Project on read without writing during render or clearing a cache before sync.
+    const today = todayStr();
+    let log;
+    try { log = JSON.parse(localStorage.getItem('rpg_habitlog_v1')) || {}; } catch { return habits; }
+    for (const key of flexibleMissions) {
+      if (!log[key]) continue;
+      const progress = flexibleProgress(key, log[key], today);
+      if (progress.lastChecked) habits[key] = flexibleState(habits[key], progress, today);
+    }
+    return habits;
+  };
   window.saveHabits  = saveHabits;
 
   // v10.27: authoritative recompute — call this after ANY check/uncheck,
@@ -922,6 +991,12 @@
     const habits = loadHabits();
     let log; try { log = JSON.parse(localStorage.getItem('rpg_habitlog_v1')) || {}; } catch (e) { log = {}; }
     const entries = log[habitId] || {};
+    if (flexibleMissions.has(habitId)) {
+      const asOf = todayStr();
+      habits[habitId] = flexibleState(habits[habitId], flexibleProgress(habitId, entries, asOf), asOf);
+      saveHabits(habits);
+      return habits[habitId];
+    }
     const checkedDates = Object.keys(entries).filter(function (d) { return entries[d]; }).sort();
     const prev = habits[habitId] || {};
 

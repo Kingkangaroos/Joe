@@ -1792,7 +1792,7 @@ function missionStats(key, isPrivate, privateId) {
     }
   } else {
     let hl = {}; try { hl = JSON.parse(localStorage.getItem('rpg_habitlog_v1')) || {}; } catch (e) {}
-    dates = Object.keys(hl[key] || {});
+    dates = Object.keys(hl[key] || {}).filter(d => hl[key][d] && d <= today);
   }
   if (resetFrom) dates = dates.filter(d => d >= resetFrom);
   dates.sort();
@@ -1816,7 +1816,9 @@ function missionStats(key, isPrivate, privateId) {
     const doneBeforeToday = total - (checkedToday ? 1 : 0);
     missed = Math.max(0, span - doneBeforeToday);
   }
-  return { total, streak, missed, checkedToday };
+  const cadence = !isPrivate && window.getMissionProgress?.(key, today);
+  if (cadence) missed = cadence.missed;
+  return { total, streak, missed, checkedToday, cadence };
 }
 
 window.openMissionDetail = function(key, isPrivate, privateId, pinVerified) {
@@ -1857,8 +1859,9 @@ window.openMissionDetail = function(key, isPrivate, privateId, pinVerified) {
     <div class="md-stats">
       <div class="md-stat fire"><div class="md-stat-num">${st.streak}</div><div class="md-stat-lbl">🔥 streak</div></div>
       <div class="md-stat done"><div class="md-stat-num">${st.total}</div><div class="md-stat-lbl">✓ total days</div></div>
-      <div class="md-stat miss"><div class="md-stat-num">${st.missed}</div><div class="md-stat-lbl">missed</div></div>
+      <div class="md-stat miss"><div class="md-stat-num">${st.missed}</div><div class="md-stat-lbl">${st.cadence ? (key==='workout'?'weken gemist':'periodes gemist') : 'missed'}</div></div>
     </div>
+    ${st.cadence ? `<div class="md-why">${key==='workout'?st.cadence.weekCount+'/3 deze week · ':''}${def.habitDesc}</div>` : ''}
     ${def.why ? `<div class="md-sec">Why this matters</div><div class="md-why">${def.why}</div>` : ''}
     ${key==='workout'&&!isPrivate&&window.GamenfyHomeWorkout ? window.GamenfyHomeWorkout.shell(viewedDateStr()) : ''}
     ${bHtml ? `<div class="md-sec">What consistency earns you</div>${bHtml}` : ''}
