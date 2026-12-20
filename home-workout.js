@@ -49,7 +49,7 @@
     var duration = mobility ? '8–12 min' : p.extended ? 'max. 20 min' : p.gear ? '12–15 min' : '10–12 min';
     return '<div class="hw-banner"><small>JOUW HOME ROUTINE</small><h3>' + (mobility ? 'Soepeler bewegen.' : 'Sterker worden.') + '</h3>' +
       '<p>' + duration + ' · ' + (mobility ? 'rustig rekken en bewegen' : p.gear ? 'calisthenics + één dumbbell' : 'alleen je matje') + '</p></div>' +
-      '<p class="hw-rhythm">Ma / wo / vr: kracht + korte mobility. Andere dagen: rustige mobility. Verschuif kracht rond zware tennisdagen.</p>' +
+      '<p class="hw-rhythm">Kies 3 dagen per week, bijvoorbeeld ma, wo en vr. Extra mobility is optioneel. Verschuif kracht rond zware tennisdagen.</p>' +
       (mobility ? '' : '<div class="hw-block"><strong>01 · Warm worden</strong><span>2 min</span></div><p class="hw-copy">Rustig lopen op de plaats, armcirkels, enkele makkelijke squats en heupbuigingen. De eerste set begint rustig.</p>' +
         '<div class="hw-block"><strong>02 · Kracht</strong><span>' + (p.extended ? 'tot 15 min' : p.gear ? 'tot 10 min' : 'tot 7 min') + '</span></div>' +
         '<p class="hw-copy">Doe één set van iedere oefening in volgorde; daarna eventuele tweede sets. Rust 45–60 sec, langer als nodig. Houd 2–3 nette herhalingen over en blijf ademen.</p>' +

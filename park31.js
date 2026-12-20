@@ -138,10 +138,15 @@
   }
   function rosterCard(mission){
     var info=levelInfo(mission),ready=!!artworkReady[mission.key],done=missionMode&&isDone(mission);
-    var neglected=mission.key!=='workout'&&missionMode&&!done&&inactivityDays(mission)>=3;
+    var neglected=mission.key!=='workout'&&missionMode&&!done&&inactivityDays(mission)>=(mission.key==='budgeting'?4:3);
     var lit=(litUntil[mission.key]||0)>Date.now();
     var selectedNow=!!(selected&&selected.key===mission.key);
     var instruction=done?'Vandaag voltooid':(neglected?'HELP · Tik om te openen':(info.raw===0?'Slapend · voltooi om te wekken':'Tik om te openen'));
+    var host=hostWindow();
+    var progress=missionMode&&host.getMissionProgress&&host.getMissionProgress(mission.key,viewedDay());
+    if(progress&&mission.key==='workout')instruction=progress.weekCount+'/3 deze week'+(progress.weekCount>=3?' ✓':'');
+    else if(progress&&progress.rest&&!done)instruction='Rustdag · optioneel';
+    else if(progress&&!done&&!neglected)instruction=mission.key==='budgeting'?'Elke 3 dagen':'Om de dag';
     var slotClass='p31-slot'+(ready?' is-ready':' is-waiting')+(done?' is-done':'')+(neglected?' is-neglected':'')+(lit?' is-lit':'')+(selectedNow?' is-selected':'')+(info.raw===0?' is-zero':'');
     return '<div class="p31-slot-wrap'+(done?' is-done':'')+'">'
       +'<button class="'+slotClass+'" type="button" data-mission="'+mission.key+'"'+(ready?'':' disabled')+' aria-pressed="'+(done?'true':'false')+'"'+(selectedNow?' aria-current="true"':'')+'>'
