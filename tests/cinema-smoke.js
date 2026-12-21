@@ -74,7 +74,7 @@ if(spawnSync(chrome,['--version']).status===0) {
     }catch(e){document.body.textContent=String(e)}
     </script>`);
     const run=spawnSync(chrome,['--headless','--disable-gpu','--no-first-run','--window-size=390,800','--user-data-dir='+path.join(temp,'profile'),'--dump-dom','file://'+page],{timeout:25000,encoding:'utf8'});
-    assert.ok(run.stdout.includes('<body>cinema passed'),run.stdout.slice(-400)+run.stderr.slice(-400));
+    assert.ok(run.stdout.includes('>cinema passed</body>'),run.stdout.slice(-400)+run.stderr.slice(-400));
   } finally {fs.rmSync(temp,{recursive:true,force:true});}
 }
 console.log('Cinema checks passed');
