@@ -14,7 +14,9 @@
 <script src="sync.js?v=11.9" defer></script>
 <script src="backup-owner-binding.js?v=1" defer></script>
 <script src="topbar.js?v=11.0" defer></script>
-<script src="xp.js?v=11.0" defer></script>
+<script src="xp.js?v=11.1" defer></script>
+<link rel="stylesheet" href="cinema.css?v=1">
+<script src="cinema.js?v=1" defer></script>
 <script src="quests.js?v=10.98" defer></script>
 <script src="ladders.js?v=10.98" defer></script>
 <script src="ventures.js?v=10.98" defer></script>
@@ -1489,6 +1491,7 @@ textarea {
 
   <!-- SKILLS VIEW -->
   <div id="skillsView">
+    <button class="cinema-entry" data-cinema>▶ &nbsp; Path to Superiority · Cinema</button>
     <div id="priorityFocusWrap" style="display:none">
       <div class="priority-focus-card" id="priorityFocusCard"></div>
     </div>
@@ -2438,6 +2441,7 @@ function openSkillDetail(skillKey){
         </div>
         <div class="sd-xp-track"><div class="sd-xp-fill" style="width:${pct}%;background:${color}"></div></div>
       </div>
+      ${skillKey==='superiority'?'<button class="cinema-entry" data-cinema>▶ &nbsp; Open Cinema</button>':''}
       ${whyHtml}
       ${tierLockHtml}
       ${labHtml}
@@ -5033,7 +5037,8 @@ document.addEventListener('DOMContentLoaded',()=>{
     // v10.31: #skill=<key> opens that skill's detail directly — used by the
     // new "Your Skills" row on Main (index.html), which links each chip here.
     const hash = (window.location.hash || '').replace('#','');
-    if (hash === 'skills') showTab('skills');
+    if (hash === 'cinema') { showTab('skills'); window.openCinema(); }
+    else if (hash === 'skills') showTab('skills');
     else if (hash === 'goals') { showTab('skills'); setSkillsView('goals'); }
     else if (hash === 'ventures') { showTab('skills'); setSkillsView('ventures'); }
     else if (hash.indexOf('skill=') === 0) {
@@ -5057,7 +5062,8 @@ document.addEventListener('DOMContentLoaded',()=>{
 
 window.addEventListener('hashchange',()=>{
   const hash=(window.location.hash||'').replace('#','');
-  if(hash==='skills') showTab('skills');
+  if(hash==='cinema'){showTab('skills'); window.openCinema();}
+  else if(hash==='skills') showTab('skills');
   else if(hash==='goals'){ showTab('skills'); setSkillsView('goals'); }
   else if(hash.indexOf('skill=')===0){
     showTab('skills');
