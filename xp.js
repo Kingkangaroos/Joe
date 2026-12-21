@@ -1392,7 +1392,24 @@
   // ─── Public API ─────────────────────────────────────────────────────
 
   window.addXP = function (skillName, amount, reason) {
-    const char  = loadCharacter();
+    return awardXP(loadCharacter(), skillName, amount, reason);
+  };
+
+  // Commit the review and its one-time reward in the same character write.
+  window.saveCinemaReview = function (phase, answers) {
+    const char = loadCharacter();
+    const cinema = char.cinema ||= {};
+    const reviews = cinema.reviews ||= {};
+    const earned = !!reviews[phase]?.earned;
+    const complete = answers.length === 3 && answers.every(a => a.trim().length > 0);
+    const grant = !earned && complete && !!cinema.watched?.[phase]?.[0];
+    reviews[phase] = {answers, earned: earned || grant};
+    if (grant) awardXP(char, 'superiority', 50, 'Cinema · bronvergelijking ' + (phase + 1));
+    else saveCharacter(char);
+    return grant;
+  };
+
+  function awardXP(char, skillName, amount, reason) {
     if (!char.skills[skillName]) {
       char.skills[skillName] = { xp:0, parentSkill:'knowledge', icon:'⭐', label:skillName, active:true };
     }
